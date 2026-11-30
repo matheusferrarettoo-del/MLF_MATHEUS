@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.0 (extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -56,8 +56,27 @@
   const FB = { key: 'AIzaSyBv78q2fiMNGzoYilq4OqaHGYxZvP0iBHU', proj: 'mlf-decor' };
   const FBK = 'mlfCentralFbLogin';
   const AN = { tok: null, exp: 0, lojas: null, loja: null, itens: null, q: '' };
-  const lsG = () => { try { return JSON.parse(localStorage.getItem(FBK) || 'null'); } catch (e) { return null; } };
-  const lsS = (v) => { try { if (v) localStorage.setItem(FBK, JSON.stringify(v)); else localStorage.removeItem(FBK); } catch (e) { /* sem armazenamento */ } };
+  // Central 4.1: o login fica no armazenamento do PRÓPRIO BOT (Telegram.WebApp.CloudStorage, separado por bot e por
+  // usuário). Assim, dois bots no mesmo Telegram podem ter cada um a sua conta do MLF Sistema. Telegram antigo (sem
+  // CloudStorage) ou fora do Telegram: guarda na memória da página, como antes.
+  const CS = tg && tg.CloudStorage && (typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast('6.9')) ? tg.CloudStorage : null;
+  const CSK = 'mlfLogin';
+  let LOGIN = null;
+  const lsLocalG = () => { try { return JSON.parse(localStorage.getItem(FBK) || 'null'); } catch (e) { return null; } };
+  const lsLocalS = (v) => { try { if (v) localStorage.setItem(FBK, JSON.stringify(v)); else localStorage.removeItem(FBK); } catch (e) { /* sem armazenamento */ } };
+  const csG = (k) => new Promise((ok) => { try { CS.getItem(k, (err, v) => ok(err ? undefined : v || '')); setTimeout(() => ok(undefined), 3000); } catch (e) { ok(undefined); } });
+  const csS = (k, v) => new Promise((ok) => { try { if (v) CS.setItem(k, v, () => ok()); else CS.removeItem(k, () => ok()); setTimeout(ok, 3000); } catch (e) { ok(); } });
+  async function carregarLogin() {
+    if (!CS) { LOGIN = lsLocalG(); return; }
+    const v = await csG(CSK);
+    if (v === undefined) { LOGIN = lsLocalG(); return; } // o Telegram não respondeu: usa a memória da página
+    if (v) { try { LOGIN = JSON.parse(v); } catch (e) { LOGIN = null; } return; }
+    // primeira vez neste bot: aproveita o login antigo da página (de antes da 4.1) e o tira de lá, para o outro bot não herdar
+    const velho = lsLocalG();
+    if (velho && velho.r) { LOGIN = velho; await csS(CSK, JSON.stringify(velho)); lsLocalS(null); }
+  }
+  const lsG = () => LOGIN;
+  const lsS = (v) => { LOGIN = v || null; if (CS) csS(CSK, v ? JSON.stringify(v) : ''); else lsLocalS(v); };
   async function post(url, body, form) {
     const r = await fetch(url, form ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
@@ -638,7 +657,8 @@
     const cs = contas();
     let h = '';
     if (MODO !== 'fb') h += loginCard(loginMsg);
-    if (!cs.length) { $('vInicio').innerHTML = h + vazio(MODO === 'fb' ? 'Nenhuma conta mandou dados ainda. Atualize a extensão MLF BRASIL para a 5.96.0 em cada computador: em até 10 minutos as contas aparecem aqui.' : 'Sem dados: entre com o login acima ou abra pelo botão "🖥️ Abrir Central MLF" do robô.'); return; }
+    const quem = () => { const s0 = lsG(); return MODO === 'fb' && s0 ? `<p class="hint2">Conectado como ${esc(s0.email || '')} · <button class="textbtn" data-fb="sair">sair</button></p>` : ''; };
+    if (!cs.length) { $('vInicio').innerHTML = h + vazio(MODO === 'fb' ? 'Nenhuma conta mandou dados ainda. Atualize a extensão MLF BRASIL para a 5.96.0 em cada computador: em até 10 minutos as contas aparecem aqui.' : 'Sem dados: entre com o login acima ou abra pelo botão "🖥️ Abrir Central MLF" do robô.') + quem(); return; }
     // semáforo
     const niv = cs.map((ct) => (MODO === 'fb' && !online(ct) ? 2 : ((ct.D && ct.D.sd) || { n: 0 }).n));
     const g = Math.max(0, ...niv);
@@ -653,7 +673,7 @@
     const f = fila(), urg = f.filter((x) => x.u === 0).length, ap = f.filter((x) => x.u === 1).length;
     h += `<button class="need" data-tab="vResolver"><span class="n">${urg + ap}</span><span><b>Precisa de você</b><small>${urg ? urg + ' urgente(s) · ' : ''}${ap} para aprovar/resolver${f.length > urg + ap ? ' · ' + (f.length - urg - ap) + ' podem esperar' : ''}</small></span><b>›</b></button>`;
     h += `<div class="upd"><span>${MODO === 'fb' ? `Ao vivo · conferido ${ha(lidoEm)}` : D ? `Dados do link · ${quando(D.at)}${D.cut ? ' · resumido' : ''}` : ''}</span><button data-a2="refresh" type="button">↻ Atualizar dados</button></div>`;
-    if (MODO === 'fb') { const s = lsG(); h += `<p class="hint2">Conectado como ${esc((s || {}).email || '')} · <button class="textbtn" data-fb="sair">sair</button></p>`; }
+    h += quem();
     $('vInicio').innerHTML = h;
   }
 
@@ -661,7 +681,7 @@
   function resolver() {
     const f = fila();
     const grupos = [[0, '🔴 URGENTE'], [1, '🟠 PARA APROVAR OU RESOLVER'], [2, '⚪ PODE ESPERAR']];
-    const pend = pendG();
+    const pend = pendG().filter((p) => contas().some((c) => c.id === p.c)); // só as desta conta do MLF Sistema
     let h = pend.length ? `<div class="card" style="border-color:#2386d0"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>` : '';
     const multi = contas().length > 1;
     for (const [u, nome] of grupos) {
@@ -826,6 +846,7 @@
     if (tg.BackButton) tg.BackButton.onClick(voltar);
   }
   (async () => {
+    await carregarLogin();
     try { DLINK = await lerDados(); } catch (e) { toast('⚠️ ' + e.message, 6000); }
     D = DLINK;
     // contas já vistas neste celular aparecem na hora; o índice confere em seguida

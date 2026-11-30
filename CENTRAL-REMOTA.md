@@ -40,6 +40,10 @@ service cloud.firestore {
 
 Teste no simulador de regras do Firebase antes de publicar: as outras coleções do sistema precisam das próprias regras.
 
+## Login separado por bot (Central 4.1)
+
+O login do MLF Sistema fica no armazenamento do próprio bot no Telegram (`Telegram.WebApp.CloudStorage`, separado por bot e por usuário). Dois bots no mesmo Telegram podem ter cada um a sua conta, e o login de um bot vale em qualquer aparelho onde o usuário abrir aquele bot. Sair num bot não desconecta o outro. Em Telegram antigo (sem CloudStorage), o login fica na memória da página, como antes. Um login antigo guardado na página passa para o primeiro bot que abrir a Central e sai da página.
+
 ## Sem login
 
 Sem o login do MLF Sistema, a Central funciona como antes: os dados chegam no link do botão "🖥️ Abrir Central MLF" e as ações vão pelo `Telegram.WebApp.sendData` (o que fecha a Mini App). A aba Controle pede o login.
