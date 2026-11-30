@@ -1,30 +1,33 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 3.8: + histórico de respostas com correção e o que o robô aprendeu (extensão 5.91.0+).
-// Central 3.7: + modo data forte do Shopee Ads (extensão 5.89.0+).
-// Central 3.6: casos do Mercado Livre (perguntas, pós-venda, reclamações) e respostas automáticas do ML (extensão 5.88.0+).
-// Central 3.5: + lista do Médico do sistema (extensão 5.87.0+).
-// Central 3.4: + 10 últimos pedidos pendentes da Shopee e as etiquetas (extensão 5.86.0+).
-// Central 3.3: + Meus anúncios lidos do Firebase do usuário (extensão 5.85.0+).
-// Central 3.2 (extensão 5.84.0+): + aprovações (atendimento, preço,
-// campanhas e anúncios), plano de ação do gerente, notificações importantes e resumo diário. Central 3.1: vídeos e cópias.
-// Mesma página para todos os usuários do MLF_MATHEUS; o conteúdo é de cada um: chega pelo próprio robô do usuário.
-// Os dados (casos do Atendente Duoke e devoluções da Shopee) chegam no próprio link, depois do "#",
-// compactados pela extensão. Nada é buscado na internet e nada sai do celular para o site.
-// Cada ação tocada aqui vai para o robô (Telegram.WebApp.sendData) e o resultado chega na conversa.
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.0 (extensão 5.96.0+)
+// Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
+// próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
+// em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
+// confere o índice no máximo a cada 2 min (e nunca em segundo plano). As ações vão para usuarios/{uid}/centralCmd
+// (um documento por ação) e a extensão daquela conta executa em até 1 min.
+// Sem login: funciona como antes (dados no link do botão, ações pelo Telegram.WebApp.sendData).
+// Histórico: 3.8 histórico de respostas · 3.7 data forte · 3.6 casos do ML · 3.5 médico · 3.4 pedidos · 3.3 anúncios.
 (function () {
   const tg = window.Telegram && window.Telegram.WebApp;
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (v) => 'R$ ' + (+v || 0).toFixed(2).replace('.', ',');
-  let D = null; // dados da extensão
-  let atual = null; // { tipo: 'caso'|'dev', item }
+  const money0 = (v) => 'R$ ' + Math.round(+v || 0).toLocaleString('pt-BR');
+  let D = null; // dados da conta em uso (as telas de detalhe leem daqui)
+  let atual = null; // { tipo, item }
+  let CONTAS = []; // [{ id, nome, at, rev, ver, D }]
+  let CX = 0; // conta em uso
+  let MODO = 'link'; // 'link' (dados no link) ou 'fb' (Firebase)
+  const ONLINE_MIN = 45; // a extensão grava pelo menos a cada 30 min
 
-  // ---------- enviar para o robô ----------
-  function sendRaw(obj) {
-    if (!tg || typeof tg.sendData !== 'function') { alert('Abra esta Central pelo botão "🖥️ Abrir Central MLF" do teclado do robô no Telegram.'); return; }
-    const payload = JSON.stringify(Object.assign({ v: 1 }, obj));
-    if (payload.length > 4096) { alert('Texto grande demais. Encurte e tente de novo.'); return; }
-    const st = $('statusText'); if (st) st.textContent = 'Enviando solicitação…';
-    tg.sendData(payload);
+  // ---------- enviar ação ----------
+  const ROT = { caso: 'Caso', dev: 'Devolução', vid: 'Vídeo', x: 'Aprovação', refresh: 'Atualizar dados', panel: 'Painel', ctl: 'Controle' };
+  function sendRaw(obj, rotulo) {
+    const payload = Object.assign({ v: 1 }, obj);
+    if (MODO === 'fb' && CONTAS[CX]) return filaEnviar(payload, rotulo || (payload.command ? '"' + String(payload.command).slice(0, 40) + '"' : (ROT[payload.action] || 'Ação') + (payload.op ? ' · ' + payload.op : '')), CX);
+    if (!tg || typeof tg.sendData !== 'function') { alert('Abra esta Central pelo botão "🖥️ Abrir Central MLF" do teclado do robô no Telegram, ou entre com o login do MLF Sistema (aba Início).'); return; }
+    const s = JSON.stringify(payload);
+    if (s.length > 4096) { alert('Texto grande demais. Encurte e tente de novo.'); return; }
+    tg.sendData(s);
   }
   const send = (command) => { command = String(command || '').trim(); if (command) sendRaw({ command }); };
   function confirma(msg, fn) {
@@ -32,34 +35,151 @@
     if (window.confirm(msg)) fn();
   }
   const haptic = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) { /* opcional */ } };
+  function toast(t, ms = 3500) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), ms); }
 
-  // ---------- dados no link ----------
-  async function lerDados() {
-    const m = /[#&]d=([^&]+)/.exec(location.hash || '');
-    if (!m) return null;
-    const tipo = m[1][0];
-    let s = decodeURIComponent(m[1].slice(1)).replace(/-/g, '+').replace(/_/g, '/');
+  // ---------- dados compactados (link ou Firebase) ----------
+  async function abrirZ(z) {
+    const tipo = z[0];
+    let s = decodeURIComponent(z.slice(1)).replace(/-/g, '+').replace(/_/g, '/');
     while (s.length % 4) s += '=';
     const bin = atob(s); const u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    let txt;
     if (tipo === 'z') {
-      if (typeof DecompressionStream === 'undefined') throw new Error('Atualize o aplicativo do Telegram para ver os casos aqui.');
-      txt = await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-    } else txt = new TextDecoder().decode(u8);
-    return JSON.parse(txt);
+      if (typeof DecompressionStream === 'undefined') throw new Error('Atualize o aplicativo do Telegram para ver os dados aqui.');
+      return JSON.parse(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    }
+    return JSON.parse(new TextDecoder().decode(u8));
+  }
+  async function lerDados() { const m = /[#&]d=([^&]+)/.exec(location.hash || ''); return m ? abrirZ(m[1]) : null; }
+
+  // ---------- Firebase do usuário (login do MLF Sistema) ----------
+  const FB = { key: 'AIzaSyBv78q2fiMNGzoYilq4OqaHGYxZvP0iBHU', proj: 'mlf-decor' };
+  const FBK = 'mlfCentralFbLogin';
+  const AN = { tok: null, exp: 0, lojas: null, loja: null, itens: null, q: '' };
+  const lsG = () => { try { return JSON.parse(localStorage.getItem(FBK) || 'null'); } catch (e) { return null; } };
+  const lsS = (v) => { try { if (v) localStorage.setItem(FBK, JSON.stringify(v)); else localStorage.removeItem(FBK); } catch (e) { /* sem armazenamento */ } };
+  async function post(url, body, form) {
+    const r = await fetch(url, form ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const c = (j.error && j.error.message) || 'HTTP ' + r.status; const e = new Error(/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(c) ? 'E-mail ou senha incorretos.' : /TOO_MANY/.test(c) ? 'Muitas tentativas. Espere alguns minutos.' : /TOKEN_EXPIRED|INVALID_REFRESH|USER_NOT_FOUND/.test(c) ? 'O login venceu. Entre de novo.' : c); e.auth = r.status === 400; throw e; }
+    return j;
+  }
+  async function fbLogin(email, senha) {
+    const j = await post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + FB.key, { email, password: senha, returnSecureToken: true });
+    lsS({ r: j.refreshToken, uid: j.localId, email: j.email });
+    AN.tok = j.idToken; AN.exp = Date.now() + (+j.expiresIn || 3600) * 1000 - 60e3;
+  }
+  async function fbTok() {
+    if (AN.tok && Date.now() < AN.exp) return AN.tok;
+    const s = lsG(); if (!s || !s.r) return null;
+    try {
+      const j = await post('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { grant_type: 'refresh_token', refresh_token: s.r }, true);
+      if (j.refresh_token && j.refresh_token !== s.r) lsS({ ...s, r: j.refresh_token });
+      AN.tok = j.id_token; AN.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 60e3;
+      return AN.tok;
+    } catch (e) { if (e.auth) lsS(null); throw e; }
+  }
+  const dec = (v) => (!v ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? +v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'nullValue' in v ? null : 'arrayValue' in v ? ((v.arrayValue.values) || []).map(dec) : 'mapValue' in v ? campos(v.mapValue.fields || {}) : null);
+  const campos = (f) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, dec(v)]));
+  const docsUrl = (path) => `https://firestore.googleapis.com/v1/projects/${FB.proj}/databases/(default)/documents/${path}`;
+  async function fbGet(path, q) {
+    const tok = await fbTok(); if (!tok) throw new Error('login');
+    const r = await fetch(docsUrl(path) + (q ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + tok } });
+    if (r.status === 404) return null;
+    if (r.status === 403) throw new Error('O Firebase não deixou ler "' + path.split('/').slice(2).join('/') + '" (regras do Firebase).');
+    if (!r.ok) throw new Error('Firebase: HTTP ' + r.status);
+    return r.json();
+  }
+  async function fbAdd(colecao, obj) {
+    const tok = await fbTok(); if (!tok) throw new Error('login');
+    const f = {}; for (const [k, v] of Object.entries(obj)) f[k] = typeof v === 'number' ? { integerValue: String(Math.round(v)) } : { stringValue: String(v) };
+    const r = await fetch(docsUrl(colecao), { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: f }) });
+    if (r.status === 403) throw new Error('O Firebase não deixou gravar a ação (regras do Firebase: usuarios/{uid}/centralCmd).');
+    if (!r.ok) throw new Error('Firebase: HTTP ' + r.status);
+    const j = await r.json(); return String(j.name || '').split('/').pop();
   }
 
-  // ---------- navegação ----------
-  const views = ['vHome', 'vList', 'vDet'];
-  let pilha = ['vHome'];
+  // ---------- leitura econômica: índice primeiro, conta só quando mudou ----------
+  const CK = 'mlfC4:'; // cópia local de cada conta (rev + dados)
+  const cacheG = (id) => { try { return JSON.parse(localStorage.getItem(CK + id) || 'null'); } catch (e) { return null; } };
+  const cacheS = (id, v) => { try { localStorage.setItem(CK + id, JSON.stringify(v)); } catch (e) { /* cheio: lê de novo na próxima */ } };
+  let lidoEm = 0, lendo = null, LEITURAS = 0;
+  async function carregarFb() {
+    if (lendo) return lendo;
+    lendo = (async () => {
+      const s = lsG(); if (!s || !s.uid) return false;
+      const idx = await fbGet(`usuarios/${s.uid}/central/_idx`); LEITURAS++;
+      lidoEm = Date.now();
+      const c = (idx && campos(idx.fields).c) || {};
+      const nov = [];
+      for (const [id, m] of Object.entries(c)) {
+        let ca = cacheG(id);
+        if (!ca || ca.rev !== m.rev || !ca.D) {
+          const doc = await fbGet(`usuarios/${s.uid}/central/${id}`); LEITURAS++;
+          if (!doc) continue;
+          const f = campos(doc.fields);
+          try { ca = { rev: f.rev, at: f.at, nome: f.nome, ver: f.ver, D: await abrirZ(f.z) }; cacheS(id, ca); } catch (e) { continue; }
+        }
+        nov.push({ id, nome: m.nome || ca.nome, at: m.at || ca.at, rev: m.rev, ver: m.ver || ca.ver, D: ca.D });
+      }
+      nov.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+      const antes = CONTAS[CX] && CONTAS[CX].id;
+      CONTAS = nov; MODO = 'fb';
+      CX = Math.max(0, CONTAS.findIndex((x) => x.id === antes));
+      D = CONTAS[CX] ? CONTAS[CX].D : null;
+      conferirResultados();
+      return true;
+    })().finally(() => { lendo = null; });
+    return lendo;
+  }
+  // com a tela aberta e visível: confere o índice a cada 2 min (e logo depois de mandar uma ação)
+  let extras = [];
+  function agendarLeituras(segs) { extras.forEach(clearTimeout); extras = segs.map((t) => setTimeout(() => { if (document.visibilityState === 'visible') atualizar(); }, t * 1000)); }
+  setInterval(() => { if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 120e3) atualizar(); }, 20e3);
+  document.addEventListener('visibilitychange', () => { if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 60e3) atualizar(); });
+  async function atualizar() { try { await carregarFb(); if (TABS.includes(pilha[pilha.length - 1])) render(); else badge(); } catch (e) { if (e.message !== 'login') toast('⚠️ ' + e.message); } }
+
+  // ---------- fila de ações (Firebase) ----------
+  const PK = 'mlfC4pend';
+  const pendG = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (e) { return []; } };
+  const pendS = (l) => { try { localStorage.setItem(PK, JSON.stringify(l.slice(0, 30))); } catch (e) { /* ok */ } };
+  async function filaEnviar(payload, rotulo, ci) {
+    const ct = CONTAS[ci]; const s = lsG();
+    if (!ct || !s) return;
+    try {
+      const id = await fbAdd(`usuarios/${s.uid}/centralCmd`, { conta: ct.id, p: JSON.stringify(payload).slice(0, 6000), at: Date.now(), t: String(rotulo || '').slice(0, 80) });
+      pendS([{ id, t: rotulo, at: Date.now(), c: ct.id, n: ct.nome }, ...pendG()]);
+      haptic(); toast(`📨 Enviado para ${ct.nome}. O computador faz em até 1 minuto.`);
+      agendarLeituras([35, 70, 110]);
+      render();
+    } catch (e) { toast('⚠️ ' + e.message, 6000); }
+  }
+  function conferirResultados() {
+    const l = pendG(); if (!l.length) return;
+    const fica = [];
+    for (const p of l) {
+      const ct = CONTAS.find((c) => c.id === p.c);
+      const r = ct && ct.D && (ct.D.res || []).find((x) => x.id === p.id);
+      if (r) toast(`${r.ok ? '✅' : '⚠️'} ${p.t}: ${r.msg}`, 7000);
+      else if (Date.now() - p.at < 30 * 60e3) fica.push(p);
+    }
+    pendS(fica);
+  }
+
+  // ---------- navegação: 4 abas + listas e detalhes ----------
+  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vControle'];
+  const views = [...TABS, 'vList', 'vDet'];
+  let ABA = 'vInicio';
+  let pilha = [ABA];
   function mostra(id, push = true) {
     views.forEach((v) => $(v).classList.toggle('on', v === id));
-    if (push && pilha[pilha.length - 1] !== id) pilha.push(id);
+    if (TABS.includes(id)) { ABA = id; pilha = [id]; } else if (push && pilha[pilha.length - 1] !== id) pilha.push(id);
+    document.querySelectorAll('#tabbar [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === ABA));
     window.scrollTo(0, 0);
-    if (tg && tg.BackButton) { if (id === 'vHome') tg.BackButton.hide(); else tg.BackButton.show(); }
+    if (tg && tg.BackButton) { if (TABS.includes(id)) tg.BackButton.hide(); else tg.BackButton.show(); }
   }
-  function voltar() { pilha.pop(); mostra(pilha[pilha.length - 1] || 'vHome', false); }
+  function voltar() { pilha.pop(); const v = pilha[pilha.length - 1] || ABA; mostra(v, false); if (TABS.includes(v)) render(); }
+  function usarConta(ci) { if (CONTAS[ci]) { CX = ci; D = CONTAS[ci].D; } }
 
   const RECENTE = 20 * 36e5;
   function pendPlano() {
@@ -67,56 +187,11 @@
     return (pl.spN || 0) + (pl.est || []).reduce((t, c) => t + (c.t || []).filter((x) => x.m === 'aprovar' && !(x.u && Date.now() - x.u.at < RECENTE)).length, 0);
   }
   const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const ha = (t) => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
   const it = (attr, titulo, dir, sub, msg) => `<button class="item" ${attr}><div class="t"><span>${esc(titulo)}</span><span style="font-weight:600;font-size:10px;color:#8ea6b8">${esc(dir || '')}</span></div>${sub ? `<div class="s">${sub}</div>` : ''}${msg ? `<div class="m">${esc(msg)}</div>` : ''}</button>`;
   const sec = (t) => `<div class="sec">${esc(t)}</div>`;
   const vazio = (t) => `<div class="empty">${t}</div>`;
-  const velha = () => vazio('Atualize a extensão MLF BRASIL para a versão 5.84.0 ou mais nova e toque em "Atualizar dados".');
-
-  // ---------- início ----------
-  function resumo() {
-    const casos = (D && D.casos) || [], dev = (D && D.dev) || [];
-    $('nDev').textContent = D ? dev.length : '–';
-    const hoje = casos.filter((c) => c.hj).length;
-    const urg = dev.filter((d) => d.pz && d.pz - Date.now() < 48 * 36e5).length;
-    $('sDev').textContent = D ? (D.devErr && !dev.length ? 'Não consegui ler: ' + D.devErr.slice(0, 40) : dev.length ? `${urg ? urg + ' vence(m) em 48 h · ' : ''}${money(dev.reduce((t, d) => t + d.rv, 0))}` : 'Nada esperando você') : 'Shopee';
-    $('tDev').classList.toggle('hot', !!dev.length); $('tDev').classList.toggle('zero', D && !dev.length);
-    const vid = (D && D.vid) || [], cop = (D && D.cop) || [];
-    const copOk = cop.filter((x) => x.ok), copErr = cop.filter((x) => !x.ok);
-    $('nVid').textContent = D ? vid.length : '–';
-    $('sVid').textContent = D ? (vid.length ? `${vid.filter((v) => /resolu/i.test(v.d)).length} por resolução · Shopee` : 'Nenhum vídeo com erro') : 'Shopee · envio de vídeos';
-    $('nCop').textContent = D ? copOk.length : '–';
-    $('sCop').textContent = D ? `${copOk.filter((x) => x.o === 'ml').length} no ML · ${copOk.filter((x) => x.o === 'sp').length} na Shopee${copErr.length ? ' · ' + copErr.length + ' com erro' : ''}` : 'Mercado Livre e Shopee';
-    $('tVid').classList.toggle('hot', !!vid.length); $('tVid').classList.toggle('zero', D && !vid.length);
-    $('tCop').classList.toggle('zero', D && !cop.length);
-    // v3.2
-    const novo = !!(D && D.v >= 2);
-    const setT = (id, n, sub, hot) => { $('n' + id).textContent = D ? (novo || id === 'Atd' ? n : '–') : '–'; $('s' + id).textContent = D && !novo && id !== 'Atd' ? 'Atualize a extensão (5.84.0+)' : sub; $('t' + id).classList.toggle('hot', !!(novo && hot && n)); $('t' + id).classList.toggle('zero', !!(D && novo && !n)); };
-    const a = (D && D.atd) || {}, pr = (D && D.pre) || {}, cm = (D && D.cam) || {}, pl = (D && D.pl) || {};
-    const nAtd = casos.length + (a.duv || []).length + (a.revN || 0) + (a.mlN || 0); // mlN = 0 desde a 5.88.0 (os casos do ML já estão em casos)
-    setT('Atd', nAtd, D ? [casos.length && casos.length + ' caso(s)', (a.duv || []).length && a.duv.length + ' dúvida(s)', a.revN && a.revN + ' avaliação(ões)', a.mlN && a.mlN + ' no ML'].filter(Boolean).join(' · ') || 'Nada esperando você' : 'Duoke, avaliações e Mercado Livre', true);
-    const nPre = (pr.cmd || []).length + (pr.mlp ? pr.mlp.n : 0);
-    setT('Pre', nPre, nPre ? [(pr.cmd || []).length && pr.cmd.length + ' comando(s)', pr.mlp && pr.mlp.n + ' no ML'].filter(Boolean).join(' · ') : 'Nada aguardando', true);
-    const nCam = (cm.cmd || []).length + (cm.lot || []).length + (cm.titN || 0) + (cm.df && cm.df.st === 'p' ? 1 : 0);
-    setT('Cam', nCam, nCam ? [(cm.cmd || []).length && cm.cmd.length + ' comando(s)', (cm.lot || []).length && cm.lot.length + ' lote(s)', cm.titN && cm.titN + ' título(s)', cm.df && (cm.df.st === 'a' ? '📣 data forte ligado' : '📣 data forte p/ aprovar')].filter(Boolean).join(' · ') : 'Nada aguardando', true);
-    const pend = pendPlano();
-    setT('Pl', pend, pend ? `${pend} para aprovar · ${(pl.est || []).length} conta(s)` : (pl.est || []).length ? `${(pl.est || []).length} conta(s) · nada para aprovar` : 'Sem plano ainda', true);
-    const nt = (D && D.nt) || [], urgN = nt.filter((t) => t.l <= 1).length;
-    setT('Nt', nt.length, nt.length ? (urgN ? urgN + ' urgente(s) · ' : '') + nt.length + ' aviso(s)' : 'Nenhum aviso', urgN > 0);
-    const ap = D && D.apr;
-    $('nHist').textContent = ap ? ap.h.length : '–';
-    $('sHist').textContent = !D ? 'corrigir e ensinar o robô' : !ap ? 'Atualize a extensão (5.91.0+)' : `${ap.h.length} resposta(s) recentes · ${ap.a.filter((x) => !x.d).length} aprendizado(s)${ap.on ? '' : ' · aprender desligado'}`;
-    const md = D && D.med, mdNovos = md ? md.l.filter((x) => x.at > (md.vistos || 0)).length : 0;
-    $('nMed').textContent = md ? (md.pr.length || mdNovos) : '–';
-    $('sMed').textContent = !D ? 'consertos e paradas' : !md ? 'Atualize a extensão (5.87.0+)' : md.pr.length ? `${md.pr.length} parada(s) agora${mdNovos ? ' · ' + mdNovos + ' aviso(s) novo(s)' : ''}` : mdNovos ? `${mdNovos} conserto(s)/aviso(s) novo(s)` : 'Tudo funcionando';
-    $('tMed').classList.toggle('hot', !!(md && md.pr.some((p) => p.n))); $('tMed').classList.toggle('zero', !!(md && !md.pr.length && !mdNovos));
-    const pd = D && D.ped, pdl = (pd && pd.l) || [];
-    $('nPed').textContent = D && D.v >= 2 && pd ? pdl.length : '–';
-    $('sPed').textContent = !D ? 'Shopee · etiquetas para imprimir' : !pd ? (D.v >= 2 ? 'Atualize a extensão (5.86.0+)' : 'Atualize a extensão (5.86.0+)') : pd.erro ? '⚠️ ' + pd.erro.slice(0, 40) : pdl.length ? `${pdl.filter((x) => x.st === 'p' && !x.et).length} etiqueta(s) por imprimir · ${pd.total} pendente(s)` : 'Nenhum pedido pendente';
-    $('tPed').classList.toggle('hot', pdl.some((x) => x.st === 'p' && !x.et)); $('tPed').classList.toggle('zero', !!(pd && !pdl.length));
-    const rs = D && D.rs;
-    $('sRs').textContent = !D ? 'vendas, Ads e rotina' : !novo ? 'Atualize a extensão (5.84.0+)' : rs ? [rs.ml ? 'ML ' + rs.ml.v + ' venda(s)' : '', rs.sp ? 'Shopee ' + rs.sp.o + ' pedido(s)' : ''].filter(Boolean).join(' · ') || 'toque para ver' : 'sem leitura agora';
-    $('updTxt').textContent = D ? `Atualizado às ${new Date(D.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} de ${new Date(D.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${D.cut ? ' · lista resumida' : ''}` : 'Sem dados: toque em Atualizar dados.';
-  }
+  const velha = () => vazio('Atualize a extensão MLF BRASIL e toque em "Atualizar dados".');
 
   // ---------- listas ----------
   function lista(tipo) {
@@ -428,45 +503,7 @@
     mostra('vDet');
   }
 
-  // ---------- Meus anúncios (Firebase do usuário, MLF Sistema) ----------
-  // A extensão guarda a cópia diária dos anúncios em usuarios/{uid}/anunciosLojas e anunciosCache. A Central lê
-  // dali com o login do próprio usuário no MLF Sistema (as regras do Firebase só deixam cada um ler o seu).
-  const FB = { key: 'AIzaSyBv78q2fiMNGzoYilq4OqaHGYxZvP0iBHU', proj: 'mlf-decor' };
-  const FBK = 'mlfCentralFbLogin';
-  const AN = { tok: null, exp: 0, lojas: null, loja: null, itens: null, q: '' };
-  const lsG = () => { try { return JSON.parse(localStorage.getItem(FBK) || 'null'); } catch (e) { return null; } };
-  const lsS = (v) => { try { if (v) localStorage.setItem(FBK, JSON.stringify(v)); else localStorage.removeItem(FBK); } catch (e) { /* sem armazenamento */ } };
-  async function post(url, body, form) {
-    const r = await fetch(url, form ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body).toString() } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { const c = (j.error && j.error.message) || 'HTTP ' + r.status; const e = new Error(/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(c) ? 'E-mail ou senha incorretos.' : /TOO_MANY/.test(c) ? 'Muitas tentativas. Espere alguns minutos.' : /TOKEN_EXPIRED|INVALID_REFRESH|USER_NOT_FOUND/.test(c) ? 'O login venceu. Entre de novo.' : c); e.auth = r.status === 400; throw e; }
-    return j;
-  }
-  async function fbLogin(email, senha) {
-    const j = await post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + FB.key, { email, password: senha, returnSecureToken: true });
-    lsS({ r: j.refreshToken, uid: j.localId, email: j.email });
-    AN.tok = j.idToken; AN.exp = Date.now() + (+j.expiresIn || 3600) * 1000 - 60e3;
-  }
-  async function fbTok() {
-    if (AN.tok && Date.now() < AN.exp) return AN.tok;
-    const s = lsG(); if (!s || !s.r) return null;
-    try {
-      const j = await post('https://securetoken.googleapis.com/v1/token?key=' + FB.key, { grant_type: 'refresh_token', refresh_token: s.r }, true);
-      if (j.refresh_token && j.refresh_token !== s.r) lsS({ ...s, r: j.refresh_token });
-      AN.tok = j.id_token; AN.exp = Date.now() + (+j.expires_in || 3600) * 1000 - 60e3;
-      return AN.tok;
-    } catch (e) { if (e.auth) lsS(null); throw e; }
-  }
-  const dec = (v) => (!v ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? +v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'arrayValue' in v ? ((v.arrayValue.values) || []).map(dec) : 'mapValue' in v ? campos(v.mapValue.fields || {}) : null);
-  const campos = (f) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, dec(v)]));
-  async function fbGet(path, q) {
-    const tok = await fbTok(); if (!tok) throw new Error('login');
-    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.proj}/databases/(default)/documents/${path}${q ? '?' + q : ''}`, { headers: { Authorization: 'Bearer ' + tok } });
-    if (r.status === 404) return null;
-    if (r.status === 403) throw new Error('O Firebase não deixou ler os anúncios (regras do Firebase: usuarios/{uid}/anunciosLojas e anunciosCache).');
-    if (!r.ok) throw new Error('Firebase: HTTP ' + r.status);
-    return r.json();
-  }
+  // ---------- Meus anúncios (Firebase do usuário, MLF Sistema): login e leitura ficam lá em cima ----------
   function telaLogin(msg, email) {
     $('lEye').textContent = 'MLF SISTEMA'; $('lTitle').textContent = 'Meus anúncios';
     $('lBody').innerHTML = `<div class="card"><h3>ENTRAR NO MLF SISTEMA</h3><p>Os anúncios vêm do SEU Firebase (o mesmo login do MLF Sistema). A senha não fica guardada: só a chave de acesso, neste celular.</p>
@@ -540,9 +577,208 @@
     if (tg && typeof tg.openLink === 'function') tg.openLink(url); else window.open(url, '_blank');
   }
 
+  // =================== CENTRAL 4.0: as 4 abas ===================
+  let REG = []; // ações dos itens desenhados (data-r)
+  const reg = (fn, ci) => { REG.push({ fn, ci }); return `data-r="${REG.length - 1}"`; };
+  const contas = () => (CONTAS.length ? CONTAS : D ? [{ id: 'link', nome: 'Este computador', at: D.at, D }] : []);
+  const online = (ct) => Date.now() - (ct.at || 0) < ONLINE_MIN * 60e3;
+  const verNum2 = (v) => String(v || '0').split('.').map(Number).reduce((t, x, i) => t + (x || 0) * [1e6, 1e3, 1][i], 0);
+  const novaExt = (ct) => verNum2(ct.ver || (ct.D && ct.D.ver)) >= verNum2('5.96.0') && !!(ct.D && ct.D.rb);
+
+  // ---------- fila única por urgência ----------
+  function fila() {
+    const out = [];
+    contas().forEach((ct, ci) => {
+      const d = ct.D || {};
+      const add = (u, tit, dir, sub, msg, fn, prazo) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome });
+      for (const c of d.casos || []) add(mkDe(c) === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">RASCUNHO PRONTO</span>' : ''}${c.hj ? '<span class="tag w">HOJE</span>' : ''}🏪 ${esc(c.lj)}`, '⚠️ ' + c.mo, () => caso(c));
+      for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução · ' + (x.co || x.pe), money(x.rv), `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'VENCIDA' : h < 48 ? 'VENCE EM ' + Math.round(h) + ' H' : 'PRAZO ' + Math.round(h / 24) + ' DIAS'}</span>SHOPEE`, '❓ ' + x.mo, () => dev(x), x.pz); }
+      const a = d.atd || {};
+      for (const x of a.duv || []) add(1, 'Dúvida do atendente', x.n > 1 ? x.n + ' conversas' : '', `${x.lj ? '🏪 ' + esc(x.lj) : ''}`, x.q, () => duvida(x));
+      for (const x of a.rev || []) add(2, 'Resposta de avaliação ' + '★'.repeat(x.e || 0), '', `${x.st === 'revisar' ? '<span class="tag w">REVISAR</span>' : '<span class="tag g">PRONTA</span>'}${esc(x.lj || '')}`, x.c ? '👤 "' + x.c + '"' : x.p, () => avaliacao(x));
+      for (const t of ['pre', 'cam']) for (const x of (d[t] || {}).cmd || []) add(1, 'Comando: "' + x.tx + '"', quando(x.at), `<span class="tag w">APROVAR</span>${x.it ? x.it + ' anúncio(s)' : ''}`, x.d, () => comando(t, x));
+      if (d.pre && d.pre.mlp) add(1, `${d.pre.mlp.n} ajuste(s) de preço no ML`, quando(d.pre.mlp.at), '<span class="tag w">APROVAR</span>', '', () => precoMl(d.pre.mlp));
+      const cm = d.cam || {};
+      if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">APROVAR</span>SHOPEE ADS', '', () => dataForte(cm.df));
+      for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', `<span class="tag w">APROVAR</span>${x.lj === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE'}`, (x.it || []).slice(0, 3).join(' · '), () => lote(x));
+      for (const x of cm.tit || []) add(2, 'Título/descrição novos', quando(x.at), '<span class="tag">SHOPEE</span>', x.para ? '→ ' + x.para : '', () => titulo(x));
+      const pl = d.pl || {};
+      for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">PLANO DO GERENTE</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
+      for (const x of pl.sp || []) if (!x.b) add(2, 'Estratégia: ' + x.t, x.sc ? x.sc + ' pts' : '', '<span class="tag">PLANO SHOPEE</span>', x.r, () => tarefaSp(x));
+      const md = d.med;
+      if (md && (md.pr || []).length) add(md.pr.some((p) => p.n) ? 0 : 1, `${md.pr.length} parada(s) no sistema`, '', '<span class="tag r">MÉDICO</span>', md.pr.map((p) => p.t).join(' · '), () => lista('med'));
+      const pd = d.ped; const nEt = pd ? (pd.l || []).filter((x) => x.st === 'p' && !x.et).length : 0;
+      if (nEt) add(1, `${nEt} etiqueta(s) por imprimir`, '', '<span class="tag w">SHOPEE</span>', `${pd.total} pedido(s) esperando envio`, () => lista('ped'));
+      if ((d.vid || []).length) add(2, `${d.vid.length} vídeo(s) com erro`, '', '<span class="tag">SHOPEE</span>', '', () => lista('vid'));
+      for (const t of (d.nt || []).filter((x) => x.l <= 1)) add(t.l, t.lj, '', '<span class="tag">AVISO</span>', t.t, null);
+    });
+    return out.sort((a, b) => a.u - b.u || (a.prazo && b.prazo ? a.prazo - b.prazo : a.prazo ? -1 : b.prazo ? 1 : 0));
+  }
+
+  // ---------- Início ----------
+  function loginCard(msg) {
+    const s = lsG();
+    return `<div class="card"><h3>VER TODAS AS CONTAS AO VIVO</h3><p>Entre com o login do <b>MLF Sistema</b>: a Central passa a mostrar todas as suas contas (todos os computadores), sempre atualizada, e as ações vão direto para o computador certo, sem fechar esta tela.</p>
+      <input class="f" id="fbEmail" type="email" autocomplete="username" placeholder="e-mail" value="${esc((s || {}).email || '')}" style="margin:6px 0">
+      <input class="f" id="fbSenha" type="password" autocomplete="current-password" placeholder="senha" style="margin:0 0 8px">
+      ${msg ? `<p>⚠️ ${esc(msg)}</p>` : ''}<button class="btn" data-fb="entrar" style="width:100%">Entrar</button><p class="hint2">A senha não fica guardada: só a chave de acesso, neste celular.</p></div>`;
+  }
+  let loginMsg = '';
+  function grafico(cs) {
+    const dias = {};
+    for (const ct of cs) for (const h of (ct.D && ct.D.h14) || []) { const x = dias[h.d] || (dias[h.d] = { ml: 0, sp: 0 }); x.ml += +h.mt || 0; x.sp += +h.sr || 0; }
+    const ks = Object.keys(dias).sort().slice(-7);
+    if (ks.length < 2) return `<p class="hint2">O gráfico dos 7 dias vai enchendo conforme os dias passam (a extensão guarda 1 ponto por dia).</p>`;
+    const mx = Math.max(1, ...ks.map((k) => dias[k].ml + dias[k].sp));
+    const W = 300, H = 110, bw = W / ks.length;
+    const bars = ks.map((k, i) => { const x = dias[k]; const hm = (x.ml / mx) * (H - 22), hs = (x.sp / mx) * (H - 22); const X = i * bw + 6, w = bw - 12; return `<rect x="${X}" y="${H - 16 - hs}" width="${w}" height="${hs}" rx="3" fill="#f45a43"/><rect x="${X}" y="${H - 16 - hs - hm}" width="${w}" height="${hm}" rx="3" fill="#f8cf43"/><text x="${X + w / 2}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#8ea6b8">${k.slice(8)}/${k.slice(5, 7)}</text>`; }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Faturamento dos últimos dias">${bars}</svg><p class="hint2"><span style="color:#f8cf43">■</span> Mercado Livre <span style="color:#f45a43">■</span> Shopee · faturamento por dia · maior dia ${money0(mx)}</p>`;
+  }
+  function inicio() {
+    const cs = contas();
+    let h = '';
+    if (MODO !== 'fb') h += loginCard(loginMsg);
+    if (!cs.length) { $('vInicio').innerHTML = h + vazio(MODO === 'fb' ? 'Nenhuma conta mandou dados ainda. Atualize a extensão MLF BRASIL para a 5.96.0 em cada computador: em até 10 minutos as contas aparecem aqui.' : 'Sem dados: entre com o login acima ou abra pelo botão "🖥️ Abrir Central MLF" do robô.'); return; }
+    // semáforo
+    const niv = cs.map((ct) => (MODO === 'fb' && !online(ct) ? 2 : ((ct.D && ct.D.sd) || { n: 0 }).n));
+    const g = Math.max(0, ...niv);
+    const COR = ['#3ed6a0', '#f5c56b', '#ff6b6b'], TIT = ['Tudo funcionando', 'Atenção', 'Precisa de você agora'];
+    h += `<div class="card sem"><div class="semtop"><i style="background:${COR[g]}"></i><div><div class="big" style="font-size:18px">${TIT[g]}</div><small>${cs.length} computador(es) · toque numa conta para ver os detalhes</small></div></div>`
+      + cs.map((ct, ci) => { const sd = (ct.D && ct.D.sd) || { n: 0, it: [] }; const off = MODO === 'fb' && !online(ct); const n = off ? 2 : sd.n; return `<button class="semrow" ${reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)}><i style="background:${COR[n]}"></i><span><b>${esc(ct.nome)}</b><small>${off ? '⚠️ sem sinal ' + ha(ct.at) + ': computador desligado ou Chrome fechado' : (sd.it || []).slice(0, 2).map((x) => x.t).join(' · ') || 'tudo certo'} · ${ha(ct.at)}</small></span><b>›</b></button>`; }).join('') + '</div>';
+    // números de hoje
+    let mv = 0, mt = 0, so = 0, sr = 0, ac = 0, ag = 0, spd = '';
+    for (const ct of cs) { const r = (ct.D && ct.D.rs) || {}; if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; } if (r.sp) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; } if (r.ads) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; } }
+    h += `<div class="kpis"><div class="kpi"><small>🟡 Mercado Livre hoje</small><b>${money0(mt)}</b><span>${mv} venda(s)</span></div><div class="kpi"><small>🟠 Shopee ${spd ? spd.slice(8) + '/' + spd.slice(5, 7) : ''}</small><b>${money0(sr)}</b><span>${so} pedido(s)</span></div><div class="kpi"><small>📣 Shopee Ads</small><b>${ac ? 'ROAS ' + (ag / ac).toFixed(1).replace('.', ',') : '—'}</b><span>${ac ? 'gasto ' + money0(ac) : 'sem rodada'}</span></div></div>`;
+    h += `<div class="card"><h3>ÚLTIMOS 7 DIAS</h3>${grafico(cs)}</div>`;
+    const f = fila(), urg = f.filter((x) => x.u === 0).length, ap = f.filter((x) => x.u === 1).length;
+    h += `<button class="need" data-tab="vResolver"><span class="n">${urg + ap}</span><span><b>Precisa de você</b><small>${urg ? urg + ' urgente(s) · ' : ''}${ap} para aprovar/resolver${f.length > urg + ap ? ' · ' + (f.length - urg - ap) + ' podem esperar' : ''}</small></span><b>›</b></button>`;
+    h += `<div class="upd"><span>${MODO === 'fb' ? `Ao vivo · conferido ${ha(lidoEm)}` : D ? `Dados do link · ${quando(D.at)}${D.cut ? ' · resumido' : ''}` : ''}</span><button data-a2="refresh" type="button">↻ Atualizar dados</button></div>`;
+    if (MODO === 'fb') { const s = lsG(); h += `<p class="hint2">Conectado como ${esc((s || {}).email || '')} · <button class="textbtn" data-fb="sair">sair</button></p>`; }
+    $('vInicio').innerHTML = h;
+  }
+
+  // ---------- Resolver ----------
+  function resolver() {
+    const f = fila();
+    const grupos = [[0, '🔴 URGENTE'], [1, '🟠 PARA APROVAR OU RESOLVER'], [2, '⚪ PODE ESPERAR']];
+    const pend = pendG();
+    let h = pend.length ? `<div class="card" style="border-color:#2386d0"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>` : '';
+    const multi = contas().length > 1;
+    for (const [u, nome] of grupos) {
+      const l = f.filter((x) => x.u === u);
+      if (!l.length) continue;
+      h += sec(`${nome} (${l.length})`) + l.map((x) => it(x.fn ? reg(x.fn, x.ci) : 'data-info="1"', x.tit, x.dir, (multi ? `<span class="tag">${esc(x.nome)}</span>` : '') + (x.sub || ''), x.msg)).join('');
+    }
+    if (!f.length) h += vazio('✅ Nada esperando você agora.');
+    h += sec('ATENDENTE') + it(reg(() => lista('hist'), CX), 'Histórico de respostas', '', 'corrigir e ensinar o robô', '');
+    $('vResolver').innerHTML = `<div class="head"><div><div class="eyebrow">FILA ÚNICA</div><h2>Resolver</h2></div></div>` + h;
+  }
+
+  // ---------- Lojas ----------
+  function lojasDe(ct) {
+    const d = ct.D || {}, r = d.rs || {};
+    const l = d.ct && d.ct.lj && d.ct.lj.length ? d.ct.lj : [r.mlOn ? { lj: 'ml', nm: 'Mercado Livre' } : null, r.sp || r.bot ? { lj: 'sp', nm: 'Shopee' } : null].filter(Boolean);
+    return l;
+  }
+  function lojas() {
+    let h = `<div class="head"><div><div class="eyebrow">POR CONTA</div><h2>Lojas</h2></div></div>`;
+    contas().forEach((ct, ci) => {
+      const d = ct.D || {}, r = d.rs || {};
+      h += sec(`${ct.nome}${MODO === 'fb' && !online(ct) ? ' · SEM SINAL' : ''}`);
+      for (const l of lojasDe(ct)) {
+        if (l.lj === 'ml') h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark ml">ML</span><span><strong>${esc(l.nm)}</strong><small>${r.ml ? `${r.ml.v} venda(s) hoje · ${money(r.ml.t)}` : 'sem leitura'} · ${r.q == null ? '—' : r.q} pergunta(s) · ${r.cl || 0} reclamação(ões)${r.cld ? ' (' + r.cld + ' em mediação)' : ''}${r.mod ? ' · ' + r.mod + ' moderado(s)' : ''}</small></span><b>›</b></button>`;
+        else h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark sp">S</span><span><strong>${esc(l.nm)}</strong><small>${r.sp ? `${r.sp.o} pedido(s) · ${money(r.sp.r)} (${r.sp.d.slice(8)}/${r.sp.d.slice(5, 7)})` : 'sem coleta'} · ${d.ped ? d.ped.total + ' a enviar' : '—'}${r.ads ? ' · ROAS ' + String(r.ads.roas).replace('.', ',') : ''}${d.nfe && d.nfe.on ? ' · 🧾 NF-e ligada' : ''}${r.viol ? ' · ' + r.viol + ' violação(ões)' : ''}</small></span><b>›</b></button>`;
+      }
+      if (!lojasDe(ct).length) h += vazio('Nenhuma loja conectada neste computador.');
+    });
+    h += sec('ANÚNCIOS') + it('data-go="anc"', 'Meus anúncios', '', 'Shopee e Mercado Livre · cópia diária no Firebase', '');
+    $('vLojas').innerHTML = h;
+  }
+  function lojaDet(ci, l) {
+    usarConta(ci);
+    const d = D || {}, r = d.rs || {}, ct = contas()[ci];
+    $('lEye').textContent = (l.lj === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE') + ' · ' + ct.nome; $('lTitle').textContent = l.nm;
+    let h = '';
+    if (l.lj === 'ml') {
+      h += `<div class="card"><h3>HOJE</h3><div class="kv"><span>Vendas</span><b>${r.ml ? r.ml.v + ' · ' + money(r.ml.t) : '—'}</b></div><div class="kv"><span>Perguntas sem resposta</span><b>${r.q == null ? '—' : r.q}${r.qold ? ' · a mais antiga ' + ha(r.qold) : ''}</b></div><div class="kv"><span>Mensagens de pós-venda</span><b>${r.un == null ? '—' : r.un}</b></div><div class="kv"><span>Reclamações abertas</span><b>${r.cl || 0}${r.cld ? ' · ' + r.cld + ' em mediação' : ''}</b></div><div class="kv"><span>Anúncios moderados</span><b>${r.mod || 0}</b></div>${r.ml7 ? `<div class="kv"><span>7 dias</span><b>${money(r.ml7.r)} · ${r.ml7.o} pedido(s)</b></div>` : ''}</div>`;
+      h += it(reg(() => lista('atd'), ci), 'Atendimento esperando você', '', 'casos do ML, dúvidas e respostas automáticas', '');
+      h += it(reg(() => lista('cop'), ci), 'Cópias criadas hoje', String((d.cop || []).filter((x) => x.o === 'ml' && x.ok).length), '', '');
+    } else {
+      const nf = d.nfe;
+      h += `<div class="card"><h3>HOJE</h3><div class="kv"><span>Pedidos ${r.sp ? '(' + r.sp.d.slice(8) + '/' + r.sp.d.slice(5, 7) + ')' : ''}</span><b>${r.sp ? r.sp.o + ' · ' + money(r.sp.r) : '—'}</b></div><div class="kv"><span>A enviar</span><b>${d.ped ? d.ped.total : '—'}</b></div><div class="kv"><span>Shopee Ads</span><b>${r.ads ? 'ROAS ' + String(r.ads.roas).replace('.', ',') + ' · gasto ' + money(r.ads.c) : '—'}</b></div><div class="kv"><span>Bot Ads</span><b>${esc(r.bot || '—')}</b></div>${r.sp7 ? `<div class="kv"><span>7 dias</span><b>${money(r.sp7.r)} · ${r.sp7.o} pedido(s)</b></div>` : ''}</div>`;
+      if (nf) h += `<div class="card"><h3>🧾 NF-E PELA SHOPEE</h3><p>${nf.on ? 'Ligada nesta conta' : 'Desligada nesta conta (ligue no computador: Pedidos e envio)'}${nf.on ? (nf.dp ? ' · depois organiza o envio e gera a etiqueta' : '') : ''}</p>${nf.u ? `<p>${nf.u.ok ? '✅' : '⚠️'} ${esc(quando(nf.u.at))}: ${esc(nf.u.m)}</p>` : ''}${nf.up ? `<p>🚚 ${esc(quando(nf.up.at))}: ${esc(nf.up.m)}</p>` : ''}${nf.on ? `<div class="row2" style="margin-top:8px"><button class="btn" data-qa="nfe">🧾 Gerar notas</button><button class="btn s" data-qa="desp">🚚 Despachar e etiquetar</button></div>` : ''}</div>`;
+      h += it(reg(() => lista('ped'), ci), 'Pedidos a enviar e etiquetas', d.ped ? String(d.ped.total) : '', '', '');
+      h += it(reg(() => lista('dev'), ci), 'Devoluções e reembolsos', String((d.dev || []).length), '', '');
+      h += it(reg(() => lista('vid'), ci), 'Vídeos com erro', String((d.vid || []).length), '', '');
+      h += it(reg(() => lista('cop'), ci), 'Cópias criadas hoje', String((d.cop || []).filter((x) => x.o === 'sp' && x.ok).length), '', '');
+    }
+    h += it('data-go="anc"', 'Anúncios desta loja', '', 'pela cópia diária no Firebase', '');
+    $('lBody').innerHTML = h;
+    mostra('vList');
+  }
+
+  // ---------- Controle ----------
+  function controle() {
+    const cs = contas();
+    let h = `<div class="head"><div><div class="eyebrow">ROBÔS, AGENDA E AÇÕES</div><h2>Controle</h2></div></div>`;
+    if (!cs.length) { $('vControle').innerHTML = h + vazio('Sem dados ainda.'); return; }
+    if (cs.length > 1) h += `<div class="chips">${cs.map((ct, i) => `<button class="chip ${i === CX ? 'on' : ''}" data-cx="${i}">${esc(ct.nome)}</button>`).join('')}</div>`;
+    const ct = cs[CX] || cs[0]; const d = ct.D || {};
+    if (MODO !== 'fb' || !novaExt(ct)) {
+      h += `<div class="card"><h3>CONTROLE COMPLETO</h3><p>${MODO !== 'fb' ? 'Entre com o login do MLF Sistema (aba Início) para ligar e desligar robôs, ver a agenda e mandar ações sem fechar a Central.' : 'Atualize a extensão deste computador para a 5.96.0 ou mais nova.'}</p></div>`;
+      h += `<div class="qa">${[['painel', '▦ Painel no chat'], ['robos', '🤖 Robôs'], ['rotina', '◷ Rotina'], ['resultados', '📈 Resultados']].map(([c, t]) => `<button class="btn s" data-command="${c}">${t}</button>`).join('')}</div>`;
+      $('vControle').innerHTML = h; return;
+    }
+    const rb = d.rb || { it: [] };
+    // emergência
+    h += `<div class="card"><h3>EMERGÊNCIA</h3><div class="row2"><button class="btn ${rb.mlk ? 'ok' : 'r'}" data-emg="mlk:${rb.mlk ? 'religar' : 'parar'}">${rb.mlk ? '▶ Religar Mercado Livre' : '⏹ Parar Mercado Livre'}</button><button class="btn ${rb.spk ? 'ok' : 'r'}" data-emg="spk:${rb.spk ? '0' : '1'}">${rb.spk ? '▶ Retomar Shopee' : '⛔ Parar Shopee'}</button></div><p class="hint2">Parar ML desliga todas as rotinas do Mercado Livre e pausa as cópias. Parar Shopee é o botão de emergência da Gestão Shopee.</p></div>`;
+    // ações rápidas
+    const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico']].filter(Boolean);
+    h += sec('AÇÕES RÁPIDAS') + `<div class="qa">${qa.map(([k, t]) => `<button class="btn s" data-qa="${k}">${t}</button>`).join('')}<button class="btn s" data-command="painel">▦ Painel no chat</button></div>`;
+    // agenda
+    const ag = d.ag || [];
+    h += sec(`AGENDA DO GERENTE (${ag.length})`) + (ag.length ? ag.map((t) => `<div class="card agrow"><div class="t"><b>${esc(t.h)}</b> · ${esc(t.t)}</div><small>${esc(String(t.q || '').replace(/ às .*$/, ''))} · ${t.a ? 'próxima ' + esc(quando(t.p)) : 'pausada'}${t.u ? ` · última ${t.u.ok ? '✅' : '⚠️'} ${esc(quando(t.u.at))}` : ''}</small>${t.u && t.u.r ? `<div class="m">${esc(t.u.r)}</div>` : ''}<div class="row3"><button class="btn s" data-ag="${esc(t.i)}:rodar">▶ Agora</button><button class="btn s" data-ag="${esc(t.i)}:${t.a ? 'pausar' : 'retomar'}">${t.a ? '⏸ Pausar' : '⏵ Retomar'}</button><button class="btn s" data-ag="${esc(t.i)}:apagar">🗑</button></div></div>`).join('') : vazio('Nenhuma tarefa agendada.'))
+      + `<div class="card"><textarea class="f" id="fAg" rows="2" placeholder='Ex.: rode o olist todo dia às 07:00 e às 14:00'></textarea><button class="btn" data-a2="agc" style="width:100%;margin-top:8px">⏰ Agendar</button></div>`;
+    // robôs
+    const grupos = {};
+    for (const a of rb.it || []) (grupos[a.g] = grupos[a.g] || []).push(a);
+    h += sec(`ROBÔS (${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados)`) + Object.entries(grupos).map(([g, l]) => `<div class="card"><h3>${esc(g.toUpperCase())}</h3>${l.map((a) => `<button class="sw ${a.o ? 'on' : ''}" data-au="${esc(a.i)}" data-on="${a.o}"><span>${esc(a.n)}${a.r ? ' <span class="tag w">MEXE NA LOJA</span>' : ''}</span><i></i></button>`).join('')}</div>`).join('');
+    // assistente
+    h += sec('ASSISTENTE') + `<div class="card"><textarea class="f" id="fCmd" rows="2" maxlength="1000" placeholder="Ex.: como está o atendimento? · pausa o acompanhamento"></textarea><button class="btn" data-a2="cmd" style="width:100%;margin-top:8px">Enviar ao assistente ➤</button><p class="hint2">A resposta chega no Telegram. O que mexe na loja pede o seu "sim" lá.</p></div>`;
+    // saúde técnica
+    const sd = d.sd || { it: [] };
+    h += sec('SAÚDE TÉCNICA') + `<div class="card">${(sd.it || []).length ? sd.it.map((x) => `<p>${x.n === 2 ? '🔴' : '🟡'} ${esc(x.t)}</p>`).join('') : '<p>🟢 Nada parado.</p>'}<div class="kv"><span>Extensão</span><b>${esc(ct.ver || d.ver || '—')}</b></div><div class="kv"><span>Último resumo enviado</span><b>${ha(ct.at)}</b></div></div>`
+      + it(reg(() => lista('med'), CX), 'Médico do sistema', '', 'consertos e paradas', '') + it(reg(() => resumoDia(), CX), 'Resumo diário da operação', '', 'vendas, atendimento, Ads e robôs', '');
+    // últimas ações
+    if ((d.res || []).length) h += sec('ÚLTIMAS AÇÕES PELA CENTRAL') + d.res.slice(0, 8).map((x) => `<div class="card"><p>${x.ok ? '✅' : '⚠️'} <b>${esc(x.t || 'Ação')}</b> · ${esc(quando(x.at))}</p><p style="color:#a7bdce">${esc(x.msg)}</p></div>`).join('');
+    $('vControle').innerHTML = h;
+  }
+
+  function badge() { const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n; }
+  function render() {
+    REG = [];
+    badge();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else controle();
+  }
+  const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
+
   // ---------- eventos ----------
+  let DLINK = null;
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, [data-command]'); if (!el) return;
+    if (el.dataset.tab) { haptic(); mostra(el.dataset.tab); return render(); }
+    if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
+    if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
+    if (el.dataset.qa) {
+      const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
+      return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
+    }
+    if (el.dataset.emg) { const [op, s] = el.dataset.emg.split(':'); const t = { 'mlk:parar': 'PARAR todo o Mercado Livre (rotinas e cópias)', 'mlk:religar': 'Religar o Mercado Livre', 'spk:1': 'PARAR a Shopee (botão de emergência)', 'spk:0': 'Retomar a Shopee' }[el.dataset.emg]; return confirma(t + '?', () => ctl(op, '', s, '', t)); }
+    if (el.dataset.ag) { const i = el.dataset.ag.lastIndexOf(':'); const id = el.dataset.ag.slice(0, i), a = el.dataset.ag.slice(i + 1); const t = (((contas()[CX] || {}).D || {}).ag || []).find((x) => x.i === id) || {}; const rot = { rodar: 'Rodar agora', pausar: 'Pausar', retomar: 'Retomar', apagar: 'Apagar' }[a] + ': ' + (t.t || '') + ' ' + (t.h || ''); return a === 'pausar' || a === 'retomar' ? ctl('ag', id, a, '', rot) : confirma(rot + '?', () => ctl('ag', id, a, '', rot)); }
+    if (el.dataset.au) { const on = el.dataset.on === '1'; const a = ((((contas()[CX] || {}).D || {}).rb || {}).it || []).find((x) => x.i === el.dataset.au) || {}; const rot = `${on ? 'Desligar' : 'Ligar'}: ${a.n || el.dataset.au}`; return on && !a.r ? ctl('au', el.dataset.au, '0', '', rot) : confirma(rot + '?', () => ctl('au', el.dataset.au, on ? '0' : '1', '', rot)); }
+    if (el.dataset.a2 === 'refresh') { haptic(); if (MODO === 'fb') { contas().forEach((ct, i) => { if (online(ct)) filaEnviar({ v: 1, action: 'refresh' }, 'Atualizar dados', i); }); return atualizar(); } return sendRaw({ action: 'refresh' }); }
+    if (el.dataset.a2 === 'agc') { const t = ($('fAg').value || '').trim(); if (!t) return alert('Escreva o que agendar e o horário. Ex.: rode o olist todo dia às 07:00 e às 14:00'); return confirma(`Agendar em ${(contas()[CX] || {}).nome}:\n"${t}"?`, () => ctl('agc', '', '', t, 'Agendar: ' + t.slice(0, 50))); }
+    if (el.dataset.a2 === 'cmd') { const t = ($('fCmd').value || '').trim(); if (t) { send(t); $('fCmd').value = ''; } return; }
     if (el.dataset.command) { haptic(); return send(el.dataset.command); }
     if (el.dataset.go) { haptic(); return lista(el.dataset.go); }
     if (el.dataset.back != null) return voltar();
@@ -561,33 +797,40 @@
     if (el.dataset.info != null) return;
     if (el.dataset.hst != null) return respostaHist(D.apr.h[+el.dataset.hst]);
     if (el.dataset.apr != null) return aprendido(D.apr.a[+el.dataset.apr]);
-    if (el.dataset.a === 'hc' && atual && atual.tipo === 'hst') { const t = ($('fCor').value || '').trim(); if (t.length < 5) return alert('Escreva como ele devia ter respondido.'); haptic(); return sendRaw({ action: 'x', op: 'hc', key: atual.item.k, s: '', texto: t }); }
-    if (el.dataset.a === 'ad' && atual && atual.tipo === 'apr') { haptic(); return confirma('Desfazer este aprendizado? Ele sai do banco do Atendente.', () => sendRaw({ action: 'x', op: 'ad', key: atual.item.k, s: '' })); }
+    if (el.dataset.a === 'hc' && atual && atual.tipo === 'hst') { const t = ($('fCor').value || '').trim(); if (t.length < 5) return alert('Escreva como ele devia ter respondido.'); haptic(); return sendRaw({ action: 'x', op: 'hc', key: atual.item.k, s: '', texto: t }, 'Corrigir resposta: ' + atual.item.cl); }
+    if (el.dataset.a === 'ad' && atual && atual.tipo === 'apr') { haptic(); return confirma('Desfazer este aprendizado? Ele sai do banco do Atendente.', () => sendRaw({ action: 'x', op: 'ad', key: atual.item.k, s: '' }, 'Desfazer aprendizado')); }
     if (el.dataset.df != null) return dataForte(D.cam.df);
-    if (['dfa', 'dfc', 'dfe'].includes(el.dataset.a) && atual && atual.tipo === 'df') { haptic(); const x = atual.item; const msg = { dfa: `Ligar o modo data forte? Orçamento +${x.pct}% em ${x.n} campanha(s), até ${money(x.ex)} a mais por dia, até ${quando(x.fim)}.`, dfc: 'Cancelar o plano de data forte?', dfe: 'Encerrar o modo data forte agora e voltar os orçamentos ao normal?' }[el.dataset.a]; return confirma(msg, () => sendRaw({ action: 'x', op: el.dataset.a, key: x.id, s: '' })); }
-    if (el.dataset.a === 'mlon' || el.dataset.a === 'mloff') { haptic(); return confirma(el.dataset.a === 'mlon' ? 'Ligar as respostas automáticas do Mercado Livre (perguntas, pós-venda e reclamações)? Ele responde sozinho com o banco e as regras do Duoke; nas reclamações nunca devolve dinheiro nem autoriza devolução sozinho.' : 'Desligar as respostas automáticas do Mercado Livre?', () => sendRaw({ action: 'x', op: el.dataset.a, key: '-', s: '' })); }
-    if ((el.dataset.a === 'mdr' || el.dataset.a === 'mdv') && atual && atual.tipo === 'med') { haptic(); return el.dataset.a === 'mdr' ? confirma('Rodar o médico agora? Ele confere tudo e conserta o que der.', () => sendRaw({ action: 'x', op: 'mdr', key: '-', s: '' })) : sendRaw({ action: 'x', op: 'mdv', key: '-', s: '' }); }
+    if (['dfa', 'dfc', 'dfe'].includes(el.dataset.a) && atual && atual.tipo === 'df') { haptic(); const x = atual.item; const msg = { dfa: `Ligar o modo data forte? Orçamento +${x.pct}% em ${x.n} campanha(s), até ${money(x.ex)} a mais por dia, até ${quando(x.fim)}.`, dfc: 'Cancelar o plano de data forte?', dfe: 'Encerrar o modo data forte agora e voltar os orçamentos ao normal?' }[el.dataset.a]; return confirma(msg, () => sendRaw({ action: 'x', op: el.dataset.a, key: x.id, s: '' }, { dfa: 'Ligar data forte', dfc: 'Cancelar data forte', dfe: 'Encerrar data forte' }[el.dataset.a])); }
+    if (el.dataset.a === 'mlon' || el.dataset.a === 'mloff') { haptic(); return confirma(el.dataset.a === 'mlon' ? 'Ligar as respostas automáticas do Mercado Livre (perguntas, pós-venda e reclamações)? Ele responde sozinho com o banco e as regras do Duoke; nas reclamações nunca devolve dinheiro nem autoriza devolução sozinho.' : 'Desligar as respostas automáticas do Mercado Livre?', () => sendRaw({ action: 'x', op: el.dataset.a, key: '-', s: '' }, el.dataset.a === 'mlon' ? 'Ligar respostas do ML' : 'Desligar respostas do ML')); }
+    if ((el.dataset.a === 'mdr' || el.dataset.a === 'mdv') && atual && atual.tipo === 'med') { haptic(); return el.dataset.a === 'mdr' ? confirma('Rodar o médico agora? Ele confere tudo e conserta o que der.', () => sendRaw({ action: 'x', op: 'mdr', key: '-', s: '' }, 'Rodar o médico')) : sendRaw({ action: 'x', op: 'mdv', key: '-', s: '' }, 'Marcar médico como visto'); }
     if (el.dataset.ped != null) return pedido(D.ped.l[+el.dataset.ped]);
-    if (el.dataset.a === 'pedet' && atual && atual.tipo === 'ped') { haptic(); return sendRaw({ action: 'x', op: 'et', key: atual.item.sn, s: '' }); }
-    if (el.dataset.a === 'pedtodas' && atual && atual.tipo === 'pedl') { haptic(); const sns = atual.item.map((x) => x.sn); return confirma(`Receber num PDF as etiquetas de ${sns.length} pedido(s) processado(s)?`, () => sendRaw({ action: 'x', op: 'et', key: sns.join(','), s: '' })); }
-    if (el.dataset.fb === 'entrar') { const em = ($('fbEmail').value || '').trim(), se = $('fbSenha').value || ''; if (!em || !se) return alert('Informe o e-mail e a senha do MLF Sistema.'); el.disabled = true; el.textContent = 'Entrando…'; return fbLogin(em, se).then(anuncios, (er) => telaLogin(er.message, em)); }
-    if (el.dataset.fb === 'sair') return confirma('Sair do MLF Sistema neste celular?', () => { lsS(null); AN.tok = null; telaLogin(); });
+    if (el.dataset.a === 'pedet' && atual && atual.tipo === 'ped') { haptic(); return sendRaw({ action: 'x', op: 'et', key: atual.item.sn, s: '' }, 'Etiqueta ' + atual.item.sn); }
+    if (el.dataset.a === 'pedtodas' && atual && atual.tipo === 'pedl') { haptic(); const sns = atual.item.map((x) => x.sn); return confirma(`Receber num PDF as etiquetas de ${sns.length} pedido(s) processado(s)?`, () => sendRaw({ action: 'x', op: 'et', key: sns.join(','), s: '' }, `Etiquetas de ${sns.length} pedido(s)`)); }
+    if (el.dataset.fb === 'entrar') {
+      const em = ($('fbEmail').value || '').trim(), se = $('fbSenha').value || ''; if (!em || !se) return alert('Informe o e-mail e a senha do MLF Sistema.');
+      el.disabled = true; el.textContent = 'Entrando…';
+      const naCentral = TABS.includes(pilha[pilha.length - 1]);
+      return fbLogin(em, se).then(async () => { loginMsg = ''; if (!naCentral) return anuncios(); await carregarFb().catch((er) => { loginMsg = er.message; }); if (!CONTAS.length && DLINK) { MODO = 'link'; D = DLINK; } render(); }, (er) => { if (naCentral) { loginMsg = er.message; render(); } else telaLogin(er.message, em); });
+    }
+    if (el.dataset.fb === 'sair') return confirma('Sair do MLF Sistema neste celular?', () => { lsS(null); AN.tok = null; CONTAS = []; MODO = 'link'; D = DLINK; CX = 0; if (TABS.includes(pilha[pilha.length - 1])) render(); else telaLogin(); });
     if (el.dataset.anl != null) return abrirLoja(AN.lojas[+el.dataset.anl]);
     if (el.dataset.ani != null) return anuncio(AN.itens[+el.dataset.ani]);
     if (el.dataset.a === 'abrir' && atual && atual.tipo === 'anc') { const u = atual.item.link; return tg && typeof tg.openLink === 'function' ? tg.openLink(u) : window.open(u, '_blank'); }
     if (el.dataset.a && atual) { haptic(); return atual.tipo === 'caso' ? acaoCaso(el.dataset.a) : atual.tipo === 'vid' ? acaoVid(el.dataset.a) : atual.tipo === 'dev' ? acaoDev(el.dataset.a) : acaoX(el.dataset.a); }
-    if (el.id === 'btnRefresh') return sendRaw({ action: 'refresh' });
   });
-  $('commandForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('command').value.trim(); if (v) send(v); });
 
   if (tg) {
     tg.ready(); tg.expand();
     try { tg.setHeaderColor('#0b1c2d'); tg.setBackgroundColor('#071522'); } catch (e) { /* opcional */ }
-    const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
-    if (u && u.first_name) $('firstName').textContent = ' ' + u.first_name;
     if (tg.MainButton) tg.MainButton.hide();
     if (tg.BackButton) tg.BackButton.onClick(voltar);
   }
-  $('today').textContent = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
-  lerDados().then((d) => { D = d; resumo(); }).catch((e) => { D = null; resumo(); $('updTxt').textContent = '⚠️ ' + e.message; });
+  (async () => {
+    try { DLINK = await lerDados(); } catch (e) { toast('⚠️ ' + e.message, 6000); }
+    D = DLINK;
+    // contas já vistas neste celular aparecem na hora; o índice confere em seguida
+    render();
+    if (lsG()) { try { await carregarFb(); if (!CONTAS.length && DLINK) { MODO = 'link'; D = DLINK; } } catch (e) { if (e.message !== 'login') loginMsg = e.message; } render(); }
+  })();
+  window.__mlfC4 = { estado: () => ({ MODO, CONTAS: CONTAS.map((c) => c.id), CX, LEITURAS, lidoEm, ABA }), atualizar, carregarFb };
 })();

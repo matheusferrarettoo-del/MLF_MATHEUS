@@ -1,3 +1,51 @@
+# Central 4.0 (extensão 5.96.0+) — ao vivo pelo Firebase do usuário
+
+A partir da Central 4.0 a Mini App tem 4 abas e mostra **todas as contas do usuário juntas e atualizadas**:
+
+| Aba | O que tem |
+|---|---|
+| **Início** | Semáforo do sistema (verde/amarelo/vermelho, inclusive "sem sinal" quando o computador está desligado), números de hoje somados (ML, Shopee, Ads), gráfico dos últimos 7 dias e o botão "Precisa de você". |
+| **Resolver** | Fila única de tudo que depende do usuário, por urgência: 🔴 urgente (reclamação, devolução vencendo, sistema parado), 🟠 para aprovar/resolver, ⚪ pode esperar. |
+| **Lojas** | Uma linha por loja (Mercado Livre e Shopee de cada computador) com os números e o detalhe: pedidos e etiquetas, NF-e, devoluções, vídeos, cópias, anúncios. |
+| **Controle** | Emergência (parar ML / parar Shopee), ações rápidas (NF-e, despacho, etiquetas, Olist, médico), agenda do gerente, liga/desliga de cada robô, assistente e saúde técnica. |
+
+## Onde ficam os dados (Firebase do próprio usuário)
+
+Cada extensão (cada navegador) grava, com o login do MLF Sistema daquele usuário:
+
+- `usuarios/{uid}/central/{conta}` — resumo compactado daquela extensão (`z`), com `rev`, `at`, `ver`, `nome`.
+- `usuarios/{uid}/central/_idx` — índice: `c.{conta} = { rev, at, nome, ver }`. Cada extensão muda só a própria chave.
+- `usuarios/{uid}/centralCmd/{id}` — ações tocadas na Mini App: `{ conta, p (JSON da ação), at, t }`. A extensão da conta executa e apaga.
+
+## Custo de leitura e gravação
+
+- **Extensão:** monta o resumo a cada 10 min e **só grava quando algo mudou** (ou a cada 30 min, para o "computador ligado"): 2 gravações por vez. Procura ações 1 vez por minuto com uma consulta filtrada pela própria conta (1 leitura quando não há nada).
+- **Mini App:** ao abrir, lê o índice (1 leitura) e **só baixa a conta cujo `rev` mudou** (a cópia anterior fica no celular). Com a tela aberta e visível, confere o índice no máximo a cada 2 min; em segundo plano não lê nada. Depois de tocar numa ação, confere 3 vezes (35 s, 70 s, 110 s) para mostrar o resultado.
+
+## Regras do Firebase (recomendado)
+
+As regras atuais (`allow read, write: if true`) deixam qualquer pessoa ler e gravar tudo. O mínimo recomendado para as pastas da Central é:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /usuarios/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // ... manter aqui as regras das outras coleções do MLF Sistema
+  }
+}
+```
+
+Teste no simulador de regras do Firebase antes de publicar: as outras coleções do sistema precisam das próprias regras.
+
+## Sem login
+
+Sem o login do MLF Sistema, a Central funciona como antes: os dados chegam no link do botão "🖥️ Abrir Central MLF" e as ações vão pelo `Telegram.WebApp.sendData` (o que fecha a Mini App). A aba Controle pede o login.
+
+---
+
 # Central Remota MLF BRASIL
 
 A Central Remota é hospedada junto ao repositório **MLF_MATHEUS** em `/central/` e usa o Telegram como canal seguro de entrada para o assistente já existente na extensão Chrome MLF BRASIL.
