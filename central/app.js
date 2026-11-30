@@ -807,7 +807,7 @@
     if (el.dataset.a === 'pedet' && atual && atual.tipo === 'ped') { haptic(); return sendRaw({ action: 'x', op: 'et', key: atual.item.sn, s: '' }, 'Etiqueta ' + atual.item.sn); }
     if (el.dataset.a === 'pedtodas' && atual && atual.tipo === 'pedl') { haptic(); const sns = atual.item.map((x) => x.sn); return confirma(`Receber num PDF as etiquetas de ${sns.length} pedido(s) processado(s)?`, () => sendRaw({ action: 'x', op: 'et', key: sns.join(','), s: '' }, `Etiquetas de ${sns.length} pedido(s)`)); }
     if (el.dataset.fb === 'entrar') {
-      const em = ($('fbEmail').value || '').trim(), se = $('fbSenha').value || ''; if (!em || !se) return alert('Informe o e-mail e a senha do MLF Sistema.');
+      const box = el.closest('.card') || document; const em = ((box.querySelector('input[type=email]') || {}).value || '').trim(), se = (box.querySelector('input[type=password]') || {}).value || ''; if (!em || !se) return alert('Informe o e-mail e a senha do MLF Sistema.');
       el.disabled = true; el.textContent = 'Entrando…';
       const naCentral = TABS.includes(pilha[pilha.length - 1]);
       return fbLogin(em, se).then(async () => { loginMsg = ''; if (!naCentral) return anuncios(); await carregarFb().catch((er) => { loginMsg = er.message; }); if (!CONTAS.length && DLINK) { MODO = 'link'; D = DLINK; } render(); }, (er) => { if (naCentral) { loginMsg = er.message; render(); } else telaLogin(er.message, em); });
