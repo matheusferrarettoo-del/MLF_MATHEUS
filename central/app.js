@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -322,6 +322,8 @@
   const tagMk = (c) => (mkDe(c) ? `<span class="tag ${mkDe(c) === 'reclamacao' ? 'r' : ''}">${MK[mkDe(c)] || 'MERCADO LIVRE'}</span>` : '');
   const destino = (c) => (mkDe(c) ? 'no Mercado Livre' : 'pelo Duoke');
   const verNum = (v) => String(v || '0').split('.').map(Number).reduce((t, x, i) => t + (x || 0) * [1e6, 1e3, 1][i], 0);
+  // v4.3: manual de montagem (PDF/imagem cadastrado por SKU na extensão) — pós-venda e reclamação do ML
+  const podeManual = (c) => mkDe(c) === 'posvenda' || mkDe(c) === 'reclamacao' || !!c.mn;
   const extAntigaMl = () => !D || !D.ver || verNum(D.ver) < verNum('5.88.0');
   // ---------- caso do Duoke ----------
   const QUEM = { c: '👤 Cliente', l: '🏪 Loja', a: '🤖 Automática' };
@@ -346,6 +348,7 @@
         <div class="acts" style="margin:6px 0 0">
           <div class="row2"><button class="btn" data-a="como">🤖 IA escreve com isso</button><button class="btn w" data-a="texto">📨 Enviar exatamente</button></div>
           <button class="btn s" data-a="sug">💡 Sugira uma resposta (sem orientação)</button>
+          ${podeManual(c) ? `<button class="btn ${c.mn ? 'ok' : 's'}" data-a="manual">📘 Enviar manual de montagem${c.mn ? '' : ' (se houver)'}</button>` : ''}
           <button class="btn s" data-a="ok">✔️ Já resolvi (tirar da lista)</button>
         </div></div>`;
     mostra('vDet');
@@ -359,6 +362,7 @@
     if (a === 'enviar') return confirma(`Enviar o rascunho para ${c.cl} ${destino(c)}?`, () => sendRaw({ action: 'caso', op: 'enviar', code }));
     if (a === 'ajuste') { const t = ($('fAjuste').value || '').trim(); if (!t) return alert('Escreva o que mudar.'); return sendRaw({ action: 'caso', op: 'ajuste', code, texto: t }); }
     if (a === 'cancelar') return confirma('Descartar o rascunho?', () => sendRaw({ action: 'caso', op: 'cancelar', code }));
+    if (a === 'manual') { const t = ($('fComo').value || '').trim(); if (t.length > 350) return alert(`O texto tem ${t.length} caracteres. O limite é 350.`); if (/https?:\/\/|www\./i.test(t)) return alert('O Mercado Livre não aceita links.'); return confirma(`Enviar para ${c.cl} no pós-venda do Mercado Livre o manual de montagem cadastrado para o SKU do pedido?${t ? '\nTexto: "' + t + '"' : '\n(o texto da caixa acima vai junto; vazia = mensagem padrão)'}`, () => sendRaw({ action: 'caso', op: 'manual', code, texto: t })); }
   }
 
   // ---------- devolução ----------
