@@ -52,6 +52,9 @@ section{margin:12px 0 28px}.head{display:flex;align-items:end;justify-content:sp
 .sw{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);text-align:left;padding:10px 0;font-size:12px;cursor:pointer}.sw:last-child{border:0}.sw i{width:40px;height:22px;border-radius:12px;background:#2a3d50;position:relative;flex:none;transition:.2s}.sw i:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#9bb0c2;transition:.2s}.sw.on i{background:#1f9d6b}.sw.on i:after{left:21px;background:#fff}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;background:#1b4b70;color:#fff;border-radius:12px;padding:12px 14px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}#toast.on{opacity:1;transform:none}
 .view{padding-top:8px}
+.topico{border:1px solid var(--line);border-radius:14px;background:#0d2030;margin:0 0 10px;overflow:hidden}.topico.on{border-color:#2a4a63}
+.tophead{width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--text);text-align:left;padding:12px;cursor:pointer}.tophead .ti{font-size:20px;width:28px;text-align:center}.tophead .tt{flex:1;min-width:0}.tophead .tt b{display:block;font-size:13px}.tophead .tt small{display:block;font-size:10px;color:#a7bdce}.tophead .tn{font-size:18px;font-weight:900;min-width:24px;text-align:right}.tophead .tc{color:#7591a6;font-size:14px;width:12px}
+.topbody{display:grid;gap:8px;padding:0 10px 10px}
 </style>
 </head>
 <body><div class="app">
@@ -66,4 +69,4 @@ section{margin:12px 0 28px}.head{display:flex;align-items:end;justify-content:sp
 </div>
 <nav id="tabbar"><button data-tab="vInicio" class="on"><i>◉</i>Início</button><button data-tab="vResolver"><i>✓</i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i>▦</i>Lojas</button><button data-tab="vControle"><i>⚙</i>Controle</button></nav>
 <div id="toast" role="status"></div>
-<script src="app.js?v=5961"></script></body></html>
+<script src="app.js?v=5962"></script></body></html>

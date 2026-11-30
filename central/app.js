@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -609,26 +609,37 @@
     const out = [];
     contas().forEach((ct, ci) => {
       const d = ct.D || {};
-      const add = (u, tit, dir, sub, msg, fn, prazo) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome });
-      for (const c of d.casos || []) add(mkDe(c) === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">RASCUNHO PRONTO</span>' : ''}${c.hj ? '<span class="tag w">HOJE</span>' : ''}🏪 ${esc(c.lj)}`, '⚠️ ' + c.mo, () => caso(c));
+      let tp = 'atd';
+      const add = (u, tit, dir, sub, msg, fn, prazo) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome, tp });
+      for (const c of d.casos || []) { tp = mkDe(c) === 'reclamacao' ? 'rec' : 'atd'; add(mkDe(c) === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">RASCUNHO PRONTO</span>' : ''}${c.hj ? '<span class="tag w">HOJE</span>' : ''}🏪 ${esc(c.lj)}`, '⚠️ ' + c.mo, () => caso(c)); }
+      tp = 'dev';
       for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução · ' + (x.co || x.pe), money(x.rv), `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'VENCIDA' : h < 48 ? 'VENCE EM ' + Math.round(h) + ' H' : 'PRAZO ' + Math.round(h / 24) + ' DIAS'}</span>SHOPEE`, '❓ ' + x.mo, () => dev(x), x.pz); }
       const a = d.atd || {};
+      tp = 'atd';
       for (const x of a.duv || []) add(1, 'Dúvida do atendente', x.n > 1 ? x.n + ' conversas' : '', `${x.lj ? '🏪 ' + esc(x.lj) : ''}`, x.q, () => duvida(x));
+      tp = 'ava';
       for (const x of a.rev || []) add(2, 'Resposta de avaliação ' + '★'.repeat(x.e || 0), '', `${x.st === 'revisar' ? '<span class="tag w">REVISAR</span>' : '<span class="tag g">PRONTA</span>'}${esc(x.lj || '')}`, x.c ? '👤 "' + x.c + '"' : x.p, () => avaliacao(x));
-      for (const t of ['pre', 'cam']) for (const x of (d[t] || {}).cmd || []) add(1, 'Comando: "' + x.tx + '"', quando(x.at), `<span class="tag w">APROVAR</span>${x.it ? x.it + ' anúncio(s)' : ''}`, x.d, () => comando(t, x));
+      for (const t of ['pre', 'cam']) for (const x of (d[t] || {}).cmd || []) { tp = t; add(1, 'Comando: "' + x.tx + '"', quando(x.at), `<span class="tag w">APROVAR</span>${x.it ? x.it + ' anúncio(s)' : ''}`, x.d, () => comando(t, x)); }
+      tp = 'pre';
       if (d.pre && d.pre.mlp) add(1, `${d.pre.mlp.n} ajuste(s) de preço no ML`, quando(d.pre.mlp.at), '<span class="tag w">APROVAR</span>', '', () => precoMl(d.pre.mlp));
       const cm = d.cam || {};
+      tp = 'cam';
       if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">APROVAR</span>SHOPEE ADS', '', () => dataForte(cm.df));
       for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', `<span class="tag w">APROVAR</span>${x.lj === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE'}`, (x.it || []).slice(0, 3).join(' · '), () => lote(x));
       for (const x of cm.tit || []) add(2, 'Título/descrição novos', quando(x.at), '<span class="tag">SHOPEE</span>', x.para ? '→ ' + x.para : '', () => titulo(x));
       const pl = d.pl || {};
+      tp = 'pl';
       for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">PLANO DO GERENTE</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
       for (const x of pl.sp || []) if (!x.b) add(2, 'Estratégia: ' + x.t, x.sc ? x.sc + ' pts' : '', '<span class="tag">PLANO SHOPEE</span>', x.r, () => tarefaSp(x));
       const md = d.med;
+      tp = 'sis';
       if (md && (md.pr || []).length) add(md.pr.some((p) => p.n) ? 0 : 1, `${md.pr.length} parada(s) no sistema`, '', '<span class="tag r">MÉDICO</span>', md.pr.map((p) => p.t).join(' · '), () => lista('med'));
       const pd = d.ped; const nEt = pd ? (pd.l || []).filter((x) => x.st === 'p' && !x.et).length : 0;
+      tp = 'ped';
       if (nEt) add(1, `${nEt} etiqueta(s) por imprimir`, '', '<span class="tag w">SHOPEE</span>', `${pd.total} pedido(s) esperando envio`, () => lista('ped'));
+      tp = 'sis';
       if ((d.vid || []).length) add(2, `${d.vid.length} vídeo(s) com erro`, '', '<span class="tag">SHOPEE</span>', '', () => lista('vid'));
+      tp = 'av';
       for (const t of (d.nt || []).filter((x) => x.l <= 1)) add(t.l, t.lj, '', '<span class="tag">AVISO</span>', t.t, null);
     });
     return out.sort((a, b) => a.u - b.u || (a.prazo && b.prazo ? a.prazo - b.prazo : a.prazo ? -1 : b.prazo ? 1 : 0));
@@ -678,20 +689,41 @@
   }
 
   // ---------- Resolver ----------
+  // Central 4.2: Resolver organizado por TÓPICOS (dentro de cada um, o mais urgente primeiro)
+  const TOPICOS = {
+    rec: ['⚖️', 'Reclamações e mediações', 'Mercado Livre'], dev: ['↩️', 'Devoluções e reembolsos', 'Shopee'],
+    atd: ['💬', 'Atendimento', 'casos do Duoke e do ML, dúvidas do atendente'], ava: ['⭐', 'Avaliações', 'respostas para aprovar'],
+    pre: ['💲', 'Preços', 'comandos e ajustes para aprovar'], cam: ['📣', 'Campanhas e anúncios', 'Ads, data forte, lotes, títulos'],
+    pl: ['🧭', 'Plano do gerente', 'tarefas e estratégias'], ped: ['📦', 'Pedidos e etiquetas', 'Shopee'],
+    sis: ['🩺', 'Sistema', 'paradas e vídeos com erro'], av: ['🔔', 'Avisos', 'o que o sistema notou'],
+  };
+  const DOT = ['🔴', '🟠', '⚪'];
+  const ABERTO = new Set();
+  let SO_URG = false;
   function resolver() {
-    const f = fila();
-    const grupos = [[0, '🔴 URGENTE'], [1, '🟠 PARA APROVAR OU RESOLVER'], [2, '⚪ PODE ESPERAR']];
+    const todos = fila();
+    const f = SO_URG ? todos.filter((x) => x.u === 0) : todos;
     const pend = pendG().filter((p) => contas().some((c) => c.id === p.c)); // só as desta conta do MLF Sistema
-    let h = pend.length ? `<div class="card" style="border-color:#2386d0"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>` : '';
     const multi = contas().length > 1;
-    for (const [u, nome] of grupos) {
-      const l = f.filter((x) => x.u === u);
-      if (!l.length) continue;
-      h += sec(`${nome} (${l.length})`) + l.map((x) => it(x.fn ? reg(x.fn, x.ci) : 'data-info="1"', x.tit, x.dir, (multi ? `<span class="tag">${esc(x.nome)}</span>` : '') + (x.sub || ''), x.msg)).join('');
+    const nU = todos.filter((x) => x.u === 0).length, nA = todos.filter((x) => x.u === 1).length, nE = todos.filter((x) => x.u === 2).length;
+    let h = `<div class="head"><div><div class="eyebrow">POR TÓPICO</div><h2>Resolver</h2></div></div>`;
+    h += `<div class="chips"><button class="chip ${SO_URG ? '' : 'on'}" data-fu="0">Tudo (${todos.length})</button><button class="chip ${SO_URG ? 'on' : ''}" data-fu="1">🔴 Só urgentes (${nU})</button></div>`;
+    h += `<p class="hint2">🔴 ${nU} urgente(s) · 🟠 ${nA} para aprovar/resolver · ⚪ ${nE} podem esperar</p>`;
+    if (pend.length) h += `<div class="card" style="border-color:#2386d0"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
+    const grupos = Object.keys(TOPICOS).map((k) => ({ k, l: f.filter((x) => x.tp === k) })).filter((g) => g.l.length)
+      .sort((a, b) => Math.min(...a.l.map((x) => x.u)) - Math.min(...b.l.map((x) => x.u)) || b.l.length - a.l.length);
+    for (const g of grupos) {
+      const [ic, nome, sub] = TOPICOS[g.k];
+      const u = Math.min(...g.l.map((x) => x.u));
+      const urg = g.l.filter((x) => x.u === 0).length;
+      const aberto = ABERTO.has(g.k) || (!ABERTO.has('-' + g.k) && (u === 0 || g.l.length <= 3 || grupos.length === 1));
+      h += `<div class="topico ${aberto ? 'on' : ''}"><button class="tophead" data-top="${g.k}"><span class="ti">${ic}</span><span class="tt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span>${urg ? `<span class="tag r">${urg} URGENTE${urg > 1 ? 'S' : ''}</span>` : ''}<span class="tn">${g.l.length}</span><span class="tc">${aberto ? '▾' : '▸'}</span></button>`;
+      if (aberto) h += `<div class="topbody">${g.l.map((x) => it(x.fn ? reg(x.fn, x.ci) : 'data-info="1"', `${DOT[x.u]} ${x.tit}`, x.dir, (multi ? `<span class="tag">${esc(x.nome)}</span>` : '') + (x.sub || ''), x.msg)).join('')}</div>`;
+      h += '</div>';
     }
-    if (!f.length) h += vazio('✅ Nada esperando você agora.');
+    if (!f.length) h += vazio(SO_URG ? '✅ Nada urgente agora.' : '✅ Nada esperando você agora.');
     h += sec('ATENDENTE') + it(reg(() => lista('hist'), CX), 'Histórico de respostas', '', 'corrigir e ensinar o robô', '');
-    $('vResolver').innerHTML = `<div class="head"><div><div class="eyebrow">FILA ÚNICA</div><h2>Resolver</h2></div></div>` + h;
+    $('vResolver').innerHTML = h;
   }
 
   // ---------- Lojas ----------
@@ -789,6 +821,8 @@
     if (el.dataset.tab) { haptic(); mostra(el.dataset.tab); return render(); }
     if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
+    if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
+    if (el.dataset.fu != null) { SO_URG = el.dataset.fu === '1'; return render(); }
     if (el.dataset.qa) {
       const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
