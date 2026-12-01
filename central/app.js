@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -189,7 +189,7 @@
   }
 
   // ---------- navegação: 4 abas + listas e detalhes ----------
-  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vControle'];
+  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vControle'];
   const views = [...TABS, 'vList', 'vDet'];
   let ABA = 'vInicio';
   let pilha = [ABA];
@@ -890,10 +890,9 @@
     // ações rápidas
     const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico']].filter(Boolean);
     h += sec('AÇÕES RÁPIDAS') + `<div class="qa">${qa.map(([k, t]) => `<button class="btn s" data-qa="${k}">${t}</button>`).join('')}<button class="btn s" data-command="painel">▦ Painel no chat</button></div>`;
-    // agenda
+    // agenda: aba própria (Central 5.2)
     const ag = d.ag || [];
-    h += sec(`AGENDA DO GERENTE (${ag.length})`) + (ag.length ? ag.map((t) => `<div class="card agrow"><div class="t"><b>${esc(t.h)}</b> · ${esc(t.t)}</div><small>${esc(String(t.q || '').replace(/ às .*$/, ''))} · ${t.a ? 'próxima ' + esc(quando(t.p)) : 'pausada'}${t.u ? ` · última ${t.u.ok ? '✅' : '⚠️'} ${esc(quando(t.u.at))}` : ''}</small>${t.u && t.u.r ? `<div class="m">${esc(t.u.r)}</div>` : ''}<div class="row3"><button class="btn s" data-ag="${esc(t.i)}:rodar">▶ Agora</button><button class="btn s" data-ag="${esc(t.i)}:${t.a ? 'pausar' : 'retomar'}">${t.a ? '⏸ Pausar' : '⏵ Retomar'}</button><button class="btn s" data-ag="${esc(t.i)}:apagar">🗑</button></div></div>`).join('') : vazio('Nenhuma tarefa agendada.'))
-      + `<div class="card"><textarea class="f" id="fAg" rows="2" placeholder='Ex.: rode o olist todo dia às 07:00 e às 14:00'></textarea><button class="btn" data-a2="agc" style="width:100%;margin-top:8px">⏰ Agendar</button></div>`;
+    h += sec(`AGENDA DO GERENTE (${ag.length})`) + `<button class="item" data-tab="vAgenda"><div class="t"><span>${ag.filter((t) => t.a).length} ativa(s) · ${ag.filter((t) => !t.a).length} pausada(s)</span><span>›</span></div><div class="s">Ver, pausar, rodar agora e criar tarefas na aba Agenda</div></button>`;
     // robôs
     const grupos = {};
     for (const a of rb.it || []) (grupos[a.g] = grupos[a.g] || []).push(a);
@@ -909,16 +908,56 @@
     $('vControle').innerHTML = h;
   }
 
+  // ---------- Agenda (Central 5.2) ----------
+  const hm = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+  const diaHora = (t) => { if (!t) return '—'; const d = new Date(t), hoje = new Date(), am = new Date(); am.setDate(hoje.getDate() + 1); return d.toDateString() === hoje.toDateString() ? 'hoje ' + hm(t) : d.toDateString() === am.toDateString() ? 'amanhã ' + hm(t) : d.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const VIA = { a: 'no horário', m: 'rodada agora', p: 'pulada (computador desligado)' };
+  function agenda() {
+    const cs = contas();
+    let h = `<div class="pg"><h1>Agenda</h1><p>Tarefas que o gerente repete no mesmo horário.</p></div>`;
+    if (!cs.length) { $('vAgenda').innerHTML = h + vazio('Sem dados ainda.'); return; }
+    if (MODO !== 'fb' || !cs.some(novaExt)) { $('vAgenda').innerHTML = h + `<div class="card"><h3>AGENDA AO VIVO</h3><p>${MODO !== 'fb' ? 'Entre com o login do MLF Sistema (aba Início) para ver e pausar a agenda de cada computador sem fechar a Central.' : 'Atualize a extensão MLF BRASIL para a 6.3.0 ou mais nova.'}</p></div>`; return; }
+    const multi = cs.length > 1;
+    // resumo de todas as contas
+    const todas = cs.flatMap((ct, ci) => ((ct.D || {}).ag || []).map((t) => ({ ...t, ci, nome: ct.nome })));
+    const ativas = todas.filter((t) => t.a), prox = ativas.filter((t) => t.p).sort((x, y) => x.p - y.p)[0];
+    const erros = cs.flatMap((ct) => ((ct.D || {}).agh || []).filter((e) => !e.ok && Date.now() - e.at < 24 * 36e5));
+    h += `<div class="resumo3" style="margin-bottom:12px"><div class="mini g"><i>${IC.check}</i><span><small>Ativas</small><b>${ativas.length}</b></span></div><div class="mini"><i>${IC.cal}</i><span><small>Pausadas</small><b>${todas.length - ativas.length}</b></span></div><div class="mini" style="${erros.length ? 'border-color:rgba(239,68,68,.45)' : ''}"><i style="${erros.length ? 'color:#f87171' : ''}">${IC.alert}</i><span><small>Erros (24 h)</small><b>${erros.length}</b></span></div></div>`;
+    if (prox) h += `<div class="card" style="border-color:rgba(59,130,246,.45)"><h3>PRÓXIMA</h3><p><b>${esc(diaHora(prox.p))}</b> · ${esc(prox.t)}${multi ? ' · ' + esc(prox.nome) : ''}</p></div>`;
+    cs.forEach((ct, ci) => {
+      const d = ct.D || {}, ag = d.ag || [];
+      if (multi) h += `<div class="pc-host">${IC.gear} ${esc(ct.nome)}${online(ct) ? '' : ' · sem sinal ' + ha(ct.at) + ' (as ações chegam quando o computador ligar)'}</div>`;
+      if (!ag.length) { h += vazio('Nenhuma tarefa agendada neste computador.'); return; }
+      // agrupa o mesmo pedido em vários horários
+      const grupos = new Map();
+      for (const t of ag) { const k = t.t + '|' + String(t.q || '').replace(/ às .*$/, ''); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(t); }
+      for (const g of grupos.values()) {
+        const t0 = g[0], todasPausadas = g.every((t) => !t.a);
+        h += `<div class="card agrow"${todasPausadas ? ' style="opacity:.72"' : ''}><div class="cardhead"><h4>${esc(t0.t)}</h4>${todasPausadas ? '<span class="tag w">Pausada</span>' : '<span class="tag g">Ativa</span>'}</div>
+          <small>${esc(String(t0.q || '').replace(/ às .*$/, ''))}${t0.f ? ' · faz: ' + esc(t0.f) : ''}</small>`
+          + g.sort((x, y) => String(x.h).localeCompare(String(y.h))).map((t) => `<div class="kv" style="align-items:center"><span><b style="color:var(--text)">${esc(t.h)}</b><br><small>${t.a ? 'próxima ' + esc(diaHora(t.p)) : 'pausada'}${t.u ? ` · última ${t.u.ok ? '✅' : '⚠️'} ${esc(quando(t.u.at))}` : ''}</small>${t.u && t.u.r ? `<small style="color:${t.u.ok ? 'var(--muted)' : '#fca5a5'}">${esc(String(t.u.r).slice(0, 140))}</small>` : ''}</span>
+            <span class="row3" style="margin:0;min-width:180px"><button class="btn s" data-ci="${ci}" data-ag="${esc(t.i)}:rodar">▶ Agora</button><button class="btn ${t.a ? 'w' : 'ok'}" data-ci="${ci}" data-ag="${esc(t.i)}:${t.a ? 'pausar' : 'retomar'}">${t.a ? '⏸ Pausar' : '⏵ Retomar'}</button><button class="btn s" data-ci="${ci}" data-ag="${esc(t.i)}:apagar">🗑</button></span></div>`).join('')
+          + (g.length > 1 ? `<div class="row2" style="margin-top:8px"><button class="btn s" data-ci="${ci}" data-agg="${esc(g.map((t) => t.i).join(','))}:pausar">⏸ Pausar todos os horários</button><button class="btn s" data-ci="${ci}" data-agg="${esc(g.map((t) => t.i).join(','))}:retomar">⏵ Retomar todos</button></div>` : '') + '</div>';
+      }
+    });
+    // histórico curto
+    const hist = cs.flatMap((ct) => ((ct.D || {}).agh || []).map((e) => ({ ...e, nome: ct.nome }))).sort((x, y) => y.at - x.at).slice(0, 10);
+    if (hist.length) h += sec('Últimas execuções') + hist.map((e) => `<div class="card"><p>${e.ok ? '✅' : '❌'} <b>${esc(e.t)}</b> · ${esc(e.h)} · ${esc(quando(e.at))}${multi ? ' · ' + esc(e.nome) : ''}</p><p class="hint2" style="margin:2px 0 0">${esc(VIA[e.v] || '')}</p>${!e.ok && e.e ? `<p style="color:#fca5a5">${esc(e.e)}</p>` : ''}${!e.ok && e.o ? `<p class="hint2">📍 Onde: ${esc(e.o)}</p>` : ''}</div>`).join('');
+    // nova tarefa
+    h += sec('Nova tarefa') + `<div class="card">${multi ? `<div class="chips">${cs.map((ct, i) => `<button class="chip ${i === CX ? 'on' : ''}" data-cx="${i}">${esc(ct.nome)}</button>`).join('')}</div>` : ''}<textarea class="f" id="fAg" rows="2" placeholder='Ex.: rode o olist todo dia às 07:00 e às 14:00 · dias úteis às 8h gera as notas da Shopee'></textarea><button class="btn" data-a2="agc" style="width:100%;margin-top:8px">⏰ Agendar${multi ? ' em ' + esc((cs[CX] || cs[0]).nome) : ''}</button><p class="hint2">O gerente confirma o que entendeu no Telegram.</p></div>`;
+    $('vAgenda').innerHTML = h;
+  }
+
   function badge() {
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.1'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.2'}`; }
   }
   function render() {
     REG = [];
     badge();
-    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else controle();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else controle();
   }
   const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
 
@@ -938,6 +977,8 @@
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
     }
     if (el.dataset.emg) { const [op, s] = el.dataset.emg.split(':'); const t = { 'mlk:parar': 'PARAR todo o Mercado Livre (rotinas e cópias)', 'mlk:religar': 'Religar o Mercado Livre', 'spk:1': 'PARAR a Shopee (botão de emergência)', 'spk:0': 'Retomar a Shopee' }[el.dataset.emg]; return confirma(t + '?', () => ctl(op, '', s, '', t)); }
+    if (el.dataset.ci != null && (el.dataset.ag || el.dataset.agg)) usarConta(+el.dataset.ci);
+    if (el.dataset.agg) { const i = el.dataset.agg.lastIndexOf(':'); const ids = el.dataset.agg.slice(0, i).split(','), a = el.dataset.agg.slice(i + 1); const rot = (a === 'pausar' ? 'Pausar' : 'Retomar') + ` ${ids.length} horário(s)`; return confirma(rot + '?', () => ids.forEach((id) => ctl('ag', id, a, '', rot))); }
     if (el.dataset.ag) { const i = el.dataset.ag.lastIndexOf(':'); const id = el.dataset.ag.slice(0, i), a = el.dataset.ag.slice(i + 1); const t = (((contas()[CX] || {}).D || {}).ag || []).find((x) => x.i === id) || {}; const rot = { rodar: 'Rodar agora', pausar: 'Pausar', retomar: 'Retomar', apagar: 'Apagar' }[a] + ': ' + (t.t || '') + ' ' + (t.h || ''); return a === 'pausar' || a === 'retomar' ? ctl('ag', id, a, '', rot) : confirma(rot + '?', () => ctl('ag', id, a, '', rot)); }
     if (el.dataset.au) { const on = el.dataset.on === '1'; const a = ((((contas()[CX] || {}).D || {}).rb || {}).it || []).find((x) => x.i === el.dataset.au) || {}; const rot = `${on ? 'Desligar' : 'Ligar'}: ${a.n || el.dataset.au}`; return on && !a.r ? ctl('au', el.dataset.au, '0', '', rot) : confirma(rot + '?', () => ctl('au', el.dataset.au, on ? '0' : '1', '', rot)); }
     if (el.dataset.a2 === 'refresh') { haptic(); if (MODO === 'fb') { contas().forEach((ct, i) => { if (online(ct)) filaEnviar({ v: 1, action: 'refresh' }, 'Atualizar dados', i); }); return atualizar(); } return sendRaw({ action: 'refresh' }); }

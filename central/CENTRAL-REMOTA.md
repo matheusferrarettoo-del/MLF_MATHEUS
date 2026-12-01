@@ -14,3 +14,16 @@ Padrão visual MLF BRASIL, com fonte Sora e as cores #0B1C2D, #1E3A5F, #2563EB, 
 Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em texto, por exemplo: "Ofereça R$ 4,00 para comprar os parafusos; se não aceitar, aguarde a devolução". Vai para a fila com `{action:"dev", op:"fa", code, texto}`. Com "fazer assim nas próximas" marcado, o texto vai prefixado com `[sempre] `.
 
 A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
+
+
+## Central 5.2: aba Agenda
+
+A aba **Agenda** reúne as tarefas agendadas de todos os computadores:
+
+- resumo de ativas, pausadas e erros das últimas 24 h, e a próxima execução;
+- cada horário com próxima e última execução e os botões ▶ Agora, ⏸ Pausar / ⏵ Retomar e 🗑;
+- "Pausar todos os horários" de uma mesma tarefa;
+- últimas execuções com o erro e onde parou (campo `agh`, publicado pela extensão 6.3.0);
+- criação de tarefa.
+
+As ações usam o comando `ctl`/`ag` de sempre, na conta certa (`data-ci`).
