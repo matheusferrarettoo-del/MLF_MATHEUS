@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -377,7 +377,15 @@
     const itens = (d.it || []).map((x) => `<p>• ${esc(x[0])} × ${esc(x[1])}${x[2] ? ' — SKU ' + esc(x[2]) : ''}</p>`).join('') || '<p>—</p>';
     const dk = d.dk ? `<p style="color:#8ea6b8">${esc(d.dk.f)}${d.dk.ca ? ' · há caso aberto no Duoke' : ''}</p>${d.dk.m.map((m) => `<div class="bub c"><small>👤 ${esc(m[0])}</small>${esc(m[1])}</div>`).join('')}${d.dk.rl ? `<div class="bub l"><small>🏪 Última resposta da loja</small>${esc(d.dk.rl)}</div>` : ''}` : '<p>Nenhuma mensagem deste cliente no Atendente Duoke.</p>';
     const btns = (d.ac || []).map((a) => a === 'pa' ? '' : `<button class="btn ${a === 'ac' || a === 'ap' ? 'ok' : a === 'di' || a === 'dd' ? 'w' : 's'}" data-a="${a}">${NOME[a]}</button>`).join('');
-    const parcial = (d.ac || []).includes('pa') ? `<div class="card"><h3>REEMBOLSO PARCIAL</h3><input class="f" id="fValor" inputmode="decimal" placeholder="Valor em R$ (menor que ${money(d.rv)})"><p class="hint2">O comprador fica com o produto e pode aceitar ou recusar a oferta.</p><button class="btn" data-a="pa" style="width:100%">💸 Oferecer reembolso parcial</button></div>` : '';
+    const parcial = (d.ac || []).includes('pa') ? `<div class="card"><h3>REEMBOLSO PARCIAL DIRETO</h3><input class="f" id="fValor" inputmode="decimal" placeholder="Valor em R$ (menor que ${money(d.rv)})"><p class="hint2">Manda a proposta direto pela Shopee, sem conversar com o cliente no Duoke. Ele fica com o produto e pode aceitar ou recusar.</p><button class="btn s" data-a="pa" style="width:100%">💸 Mandar a proposta agora</button></div>` : '';
+    // Central 5.1: "Faça isso" — instrução em texto; o robô negocia pelo Duoke e segue conforme a resposta do cliente
+    const fx = d.fx;
+    const robo = fx ? `<div class="card" style="border-color:rgba(59,130,246,.45)"><h3>🤖 O ROBÔ ESTÁ CUIDANDO</h3><p><b>${esc(fx.e)}</b>${fx.v ? ' · oferta de ' + money(fx.v) : ''}</p>${fx.i ? `<p class="hint2">Sua instrução: "${esc(fx.i)}"</p>` : ''}${fx.r ? `<div class="bub c"><small>👤 Resposta do cliente</small>${esc(fx.r)}</div>` : ''}${(fx.l || []).map((x) => `<p class="hint2">• ${esc(x)}</p>`).join('')}</div>` : '';
+    const faca = (d.ac || []).includes('pa') || (d.ac || []).includes('ag') ? `<div class="card"><h3>🤖 FAÇA ISSO</h3><p class="hint2" style="margin-top:0">Escreva o que o robô deve fazer. Ele fala com o cliente pelo <b>Duoke</b> (acha pelo número do pedido), espera a resposta e continua sozinho: aceitou → manda o reembolso parcial pela Shopee; não aceitou → faz o que você disse.</p>
+        <textarea class="f" id="fFaca" rows="3" maxlength="600" placeholder='Ex.: Ofereça ao cliente R$ 4,00 de reembolso parcial para compra dos parafusos e, caso não aceite, aguarde a devolução.'></textarea>
+        <div class="chips" style="margin:8px 0">${['Ofereça R$ 4,00 para comprar os parafusos; se não aceitar, aguarde a devolução.', 'Ofereça R$ 10,00 para ficar com o produto; se não aceitar, aguarde a devolução.', 'Aguarde a devolução do produto.'].map((x) => `<button class="chip" type="button" data-fx="${esc(x)}">${esc(x.length > 38 ? x.slice(0, 36) + '…' : x)}</button>`).join('')}</div>
+        <label class="hint2" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="fSempre"> Fazer assim nas próximas devoluções com o mesmo problema</label>
+        <button class="btn" data-a="fa" style="width:100%">🤖 Fazer isso</button></div>` : '';
     $('dBody').innerHTML = `
       <div class="card"><h3>DEVOLUÇÃO · SHOPEE</h3><div class="big">${money(d.rv)}</div><p>📄 ${esc(d.sn)} · pedido ${esc(d.pe)}${d.co ? ' · 👤 ' + esc(d.co) : ''}</p>
         ${d.sr ? '<p><span class="tag w">SEM DEVOLVER O PRODUTO</span> o comprador quer o reembolso sem mandar o produto de volta</p>' : ''}${d.pc ? '<p><span class="tag">DEVOLUÇÃO PARCIAL</span></p>' : ''}
@@ -386,7 +394,7 @@
       <div class="card"><h3>MOTIVO</h3><p>${esc(d.mo)}</p>${d.tx ? `<div class="bub c"><small>👤 Comprador</small>${esc(d.tx)}</div>` : ''}</div>
       <div class="card"><h3>SITUAÇÃO</h3><p>📍 ${esc(d.stt)}</p>${prazo ? `<p>⏰ Prazo para responder: <b>${esc(prazo)}</b></p>` : ''}${(d.pd || []).map((p) => `<p>⚠️ ${esc(p)}</p>`).join('')}${d.pp ? '<p>🤝 O comprador fez uma proposta e está esperando a sua resposta.</p>' : ''}</div>
       <div class="card"><h3>MENSAGENS NO DUOKE</h3>${dk}</div>
-      ${parcial}
+      ${robo}${faca}${parcial}
       <div class="acts">${btns}</div>`;
     mostra('vDet');
   }
@@ -404,6 +412,12 @@
     if (a === 'ap') return confirma(`Aceitar a proposta do comprador na devolução ${d.sn}? Isso é feito na Shopee agora.`, () => sendRaw({ action: 'dev', op: 'ap', code }));
     if (a === 'dd') return confirma(`Desistir da disputa da devolução ${d.sn}? Isso é feito na Shopee agora.`, () => sendRaw({ action: 'dev', op: 'dd', code }));
     if (a === 'de') return sendRaw({ action: 'dev', op: 'de', code });
+    if (a === 'fa') {
+      const t = (($('fFaca') || {}).value || '').trim();
+      if (t.length < 6) return alert('Escreva o que o robô deve fazer. Ex.: Ofereça R$ 4,00 para comprar os parafusos; se não aceitar, aguarde a devolução.');
+      const sempre = !!(($('fSempre') || {}).checked);
+      return confirma(`O robô vai seguir esta instrução na devolução ${d.sn} (${d.co || 'cliente'}):\n\n"${t}"${sempre ? '\n\nE vai fazer igual nas próximas com o mesmo problema.' : ''}\n\nO que ele entendeu chega aqui e no Telegram.`, () => sendRaw({ action: 'dev', op: 'fa', code, texto: (sempre ? '[sempre] ' : '') + t }, 'Faça isso: ' + t.slice(0, 40)));
+    }
   }
 
   // ---------- v3.2: detalhes das aprovações ----------
@@ -899,7 +913,7 @@
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.0'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.1'}`; }
   }
   function render() {
     REG = [];
@@ -917,6 +931,7 @@
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
     if (el.dataset.fu != null) { FU = +el.dataset.fu || 0; SO_URG = FU === 1; return render(); }
+    if (el.dataset.fx != null) { const ta = $('fFaca'); if (ta) { ta.value = el.dataset.fx; ta.focus(); } return; }
     if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; mostra('vResolver'); return render(); }
     if (el.dataset.qa) {
       const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
