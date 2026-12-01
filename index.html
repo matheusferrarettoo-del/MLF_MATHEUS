@@ -4372,7 +4372,7 @@ async function importBulkSkus(file){
       const custoMdf=Number(bundle.custoMdf)||0;
       const custoEmbalagem=Number(bundle.embalagemCost)||0;
       const ownerUid=String(currentUser?.uid||activeWorkspaceUid||"").trim();
-      const bulkAttrs={};SKU_ATTRIBUTE_LABELS.forEach(({key,label})=>{bulkAttrs[key]=String(r[label.toUpperCase()]??"").trim();});
+      const bulkAttrs={};SKU_ATTRIBUTE_LABELS.forEach(({key,label})=>{bulkAttrs[key]=Object.prototype.hasOwnProperty.call(r,label.toUpperCase())?String(r[label.toUpperCase()]??"").trim():(existing?.atributos?.[key]??"");});
       const updated={
         sku, skuMestre:String(primary.skuMestre||""), skuMestres:names, atributos:normalizeSkuAttributes(bulkAttrs),
         unidades, cor, ownerUid, criadoPorUid:ownerUid,
