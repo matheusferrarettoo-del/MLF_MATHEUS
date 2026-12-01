@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -162,11 +162,14 @@
   const PK = 'mlfC4pend';
   const pendG = () => { try { return JSON.parse(localStorage.getItem(PK) || '[]'); } catch (e) { return []; } };
   const pendS = (l) => { try { localStorage.setItem(PK, JSON.stringify(l.slice(0, 30))); } catch (e) { /* ok */ } };
+  // v4.4: quem está usando o Mini App (responsável ou convidado do robô). A extensão manda a continuação no Telegram
+  // (etiquetas, rascunhos, confirmações) para o chat dessa pessoa — só se ela for um chat autorizado do robô.
+  const quemTg = () => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; return u && u.id ? String(u.id) : ''; } catch (e) { return ''; } };
   async function filaEnviar(payload, rotulo, ci) {
     const ct = CONTAS[ci]; const s = lsG();
     if (!ct || !s) return;
     try {
-      const id = await fbAdd(`usuarios/${s.uid}/centralCmd`, { conta: ct.id, p: JSON.stringify(payload).slice(0, 6000), at: Date.now(), t: String(rotulo || '').slice(0, 80) });
+      const id = await fbAdd(`usuarios/${s.uid}/centralCmd`, { conta: ct.id, p: JSON.stringify(payload).slice(0, 6000), at: Date.now(), t: String(rotulo || '').slice(0, 80), tc: quemTg() });
       pendS([{ id, t: rotulo, at: Date.now(), c: ct.id, n: ct.nome }, ...pendG()]);
       haptic(); toast(`📨 Enviado para ${ct.nome}. O computador faz em até 1 minuto.`);
       agendarLeituras([35, 70, 110]);
