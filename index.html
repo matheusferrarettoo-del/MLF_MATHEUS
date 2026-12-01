@@ -4174,7 +4174,8 @@ function downloadMastersBulkTemplate(){
   const headers=[
     "SKU MESTRE","CATEGORIA","ENTRADA COM LUCRO","PREÇO DE VENDA",
     "TEMPO DE MÁQUINA (MIN)","TEMPO DE MONTAGEM / MÃO DE OBRA (MIN)","TEMPO DE PRODUÇÃO (MIN)",
-    "EMBALAGEM ID","OBSERVAÇÃO","LINKS DAS IMAGENS","QTD. SKUS","TEMPOS SEPARADOS"
+    "EMBALAGEM ID","OBSERVAÇÃO","LINKS DAS IMAGENS","QTD. SKUS","TEMPOS SEPARADOS",
+    ...SKU_ATTRIBUTE_LABELS.map(({label})=>label.toUpperCase())
   ];
   for(let i=1;i<=10;i++) headers.push(`MATERIAL ${i}`,`MATERIAL ${i} ID`,`ESPESSURA MATERIAL ${i}`,`TIPO MATERIAL ${i}`,`LARGURA MATERIAL ${i} (cm)`,`COMPRIMENTO MATERIAL ${i} (cm)`,`GRAMAS MATERIAL ${i}`,`QTD. MATERIAL ${i}`);
   const ws=XLSX.utils.aoa_to_sheet([headers]);
@@ -4191,6 +4192,8 @@ function downloadMastersBulkTemplate(){
     ["Quando usar a exceção, informe tempo de máquina, tempo de montagem e pelo menos um material válido cadastrado no sistema. Embalagem, se utilizada, deve ter EMBALAGEM ID válido."],
     ["O sistema calcula/recalcula os campos derivados e grava o SKU Mestre no banco do usuário atual."],
     ["Materiais: informe MATERIAL n ID ou nome correspondente, dimensões e quantidade conforme o tipo. Para FILAMENTO_3D, informe GRAMAS MATERIAL n."],
+    ["ATRIBUTOS DO PRODUTO: preencha as colunas MARCA, FABRICANTE, MODELO, NÚMERO DO MODELO, TIPO DE PRODUTO, MATERIAL, ACABAMENTO, COR, ESTAMPA, TEMA, ESTILO, FORMATO, ESPESSURA, TAMANHO, APLICAÇÃO, AMBIENTES RECOMENDADOS, REQUER MONTAGEM, MODO DE FIXAÇÃO, PRODUTO PERSONALIZADO, CONDIÇÃO, GARANTIA, PAÍS DE ORIGEM, UNIDADE, NCM, CEST e ORIGEM. Todos são opcionais."],
+    ["REQUER MONTAGEM e PRODUTO PERSONALIZADO: use SIM ou NÃO."],
     ["Não é necessário preencher ID FIREBASE para novos cadastros."]
   ];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(instr),"INSTRUÇÕES");
@@ -4273,7 +4276,9 @@ async function importMastersBulkCreate(file){
         skuMestre:sku,categoria,entrada:entrada??0,precoVendaPlanilha:calculateMasterSalePrice(entrada??0),qtdSkus:Math.max(0,parseBulkMasterNumber(r["QTD. SKUS"])||0),
         modoTempoSeparado:true,tempoMaquinaMin:tempoMaquina,tempoMontagemMin:tempoMontagem,tempoProducaoMin:tempoProducao,
         embalagemId:embalagem?.id||"",embalagemDescricao:embalagem?.descricao||"",embalagemTipo:embalagem?.tipoEmbalagem||"",embalagemTamanho:embalagem?.tamanhoEmbalagem||"",embalagemValor:Number(embalagem?.valor)||0,
-        observacao:String(r["OBSERVAÇÃO"]??""),imageLinks:String(r["LINKS DAS IMAGENS"]??"").split(/\r?\n|\s*\|\s*/).map(x=>x.trim()).filter(Boolean),mdfMateriais:materiais,mdfId:materiais[0]?.mdfId||"",mdfDescricao:materiais.map(x=>x.mdfDescricao).filter(Boolean).join(" + "),mdfEspessura:materiais[0]?.mdfEspessura||"",mdfLarguraCm:Number(materiais[0]?.larguraCm)||0,mdfComprimentoCm:Number(materiais[0]?.comprimentoCm)||0,mdfQuantidade:Number(materiais[0]?.quantidade)||1,
+        observacao:String(r["OBSERVAÇÃO"]??""),imageLinks:String(r["LINKS DAS IMAGENS"]??"").split(/\r?\n|\s*\|\s*/).map(x=>x.trim()).filter(Boolean),
+        atributos:normalizeSkuAttributes(Object.fromEntries(SKU_ATTRIBUTE_LABELS.map(({key,label})=>[key,String(r[label.toUpperCase()]??"").trim()]))),
+        mdfMateriais:materiais,mdfId:materiais[0]?.mdfId||"",mdfDescricao:materiais.map(x=>x.mdfDescricao).filter(Boolean).join(" + "),mdfEspessura:materiais[0]?.mdfEspessura||"",mdfLarguraCm:Number(materiais[0]?.larguraCm)||0,mdfComprimentoCm:Number(materiais[0]?.comprimentoCm)||0,mdfQuantidade:Number(materiais[0]?.quantidade)||1,
         criadoPorUid:String(currentUser?.uid||activeWorkspaceUid||"").trim(),criadoPorEmail:String(currentUser?.email||"").toLowerCase(),atualizadoEm:new Date().toISOString()
       });
     });
