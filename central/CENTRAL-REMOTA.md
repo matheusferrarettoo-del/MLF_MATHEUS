@@ -16,6 +16,17 @@ Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em te
 A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
 
 
+## Central 5.3: aba Erros
+
+Os erros dos robôs (vídeos, envios, pausas, bloqueios) não vão mais para o chat do Telegram; ficam na aba **Erros** (extensão 6.5.0, campo `er`: `i`, `at`, `ua`, `t`, `m`, `c`, `n` repetições, `l` lido):
+
+- resumo de não lidos, últimas 24 h e total; filtro Não lidos / Todos;
+- cada erro com quando aconteceu, quantas vezes repetiu e a mensagem;
+- ✔ Lido, 🗑 Apagar, "Marcar tudo como lido" e "Limpar a lista" (comando `ctl`/`er` com `s` = `lido`, `apagar`, `tudo-lido`, `limpar`);
+- número de não lidos no botão da aba.
+
+No Telegram fica só o resumo do dia (com a contagem de erros) e as mensagens do Gerente Geral.
+
 ## Central 5.2: aba Agenda
 
 A aba **Agenda** reúne as tarefas agendadas de todos os computadores:

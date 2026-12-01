@@ -189,7 +189,7 @@
   }
 
   // ---------- navegação: 4 abas + listas e detalhes ----------
-  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vControle'];
+  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vErros', 'vControle'];
   const views = [...TABS, 'vList', 'vDet'];
   let ABA = 'vInicio';
   let pilha = [ABA];
@@ -948,16 +948,46 @@
     $('vAgenda').innerHTML = h;
   }
 
+  // ---------- Erros (Central 5.3): os erros não vão mais para o chat do Telegram ----------
+  let SO_NL = true;
+  function marcaErro(ci, op, id) {
+    const ct = contas()[ci]; if (!ct || !ct.D || !Array.isArray(ct.D.er)) return;
+    if (op === 'lido') ct.D.er.forEach((e) => { if (e.i === id) e.l = 1; });
+    else if (op === 'tudo-lido') ct.D.er.forEach((e) => { e.l = 1; });
+    else if (op === 'apagar') ct.D.er = ct.D.er.filter((e) => e.i !== id);
+    else if (op === 'limpar') ct.D.er = [];
+    setTimeout(render, 0);
+  }
+  const errosDe = () => contas().flatMap((ct, ci) => ((ct.D || {}).er || []).map((e) => ({ ...e, ci, nome: ct.nome })));
+  function erros() {
+    const cs = contas(), multi = cs.length > 1;
+    let h = `<div class="pg"><h1>Erros</h1><p>Falhas dos robôs (vídeos, envios, pausas). Eles ficam aqui e não vão mais para o chat. No Telegram chega só o resumo do dia.</p></div>`;
+    if (!cs.length) { $('vErros').innerHTML = h + vazio('Sem dados ainda.'); return; }
+    if (!cs.some((ct) => Array.isArray((ct.D || {}).er))) { $('vErros').innerHTML = h + `<div class="card"><h3>ERROS</h3><p>Atualize a extensão MLF BRASIL para a 6.5.0 ou mais nova.</p></div>`; return; }
+    const todos = errosDe().sort((x, y) => (y.ua || y.at) - (x.ua || x.at));
+    const nl = todos.filter((e) => !e.l), hoje = todos.filter((e) => Date.now() - (e.ua || e.at) < 24 * 36e5);
+    h += `<div class="resumo3" style="margin-bottom:12px"><div class="mini" style="${nl.length ? 'border-color:rgba(239,68,68,.45)' : ''}"><i style="${nl.length ? 'color:#f87171' : ''}">${IC.alert}</i><span><small>Não lidos</small><b>${nl.length}</b></span></div><div class="mini"><i>${IC.cal}</i><span><small>Últimas 24 h</small><b>${hoje.length}</b></span></div><div class="mini g"><i>${IC.check}</i><span><small>Total</small><b>${todos.length}</b></span></div></div>`;
+    h += `<div class="chips"><button class="chip ${SO_NL ? 'on' : ''}" data-ern="1">Não lidos (${nl.length})</button><button class="chip ${SO_NL ? '' : 'on'}" data-ern="0">Todos (${todos.length})</button></div>`;
+    const lista = (SO_NL ? nl : todos).slice(0, 60);
+    if (!lista.length) h += vazio(SO_NL ? '✅ Nenhum erro novo.' : '✅ Nenhum erro registrado.');
+    h += lista.map((e) => `<div class="card"${e.l ? ' style="opacity:.7"' : ' style="border-color:rgba(239,68,68,.35)"'}><div class="cardhead"><h4>${esc(e.t)}</h4>${e.n > 1 ? `<span class="tag w">${e.n}×</span>` : ''}</div>
+      <small>${esc(quando(e.ua || e.at))}${e.n > 1 ? ' · primeira vez ' + esc(quando(e.at)) : ''}${multi ? ' · ' + esc(e.nome) : ''}</small>${e.m ? `<p style="color:#fca5a5;margin-top:6px;white-space:pre-wrap">${esc(e.m)}</p>` : ''}
+      <div class="row2" style="margin-top:8px">${e.l ? '' : `<button class="btn s" data-ci="${e.ci}" data-er="lido:${esc(e.i)}">✔ Lido</button>`}<button class="btn s" data-ci="${e.ci}" data-er="apagar:${esc(e.i)}">🗑 Apagar</button></div></div>`).join('');
+    if (todos.length) h += `<div class="row2" style="margin-top:6px">${nl.length ? '<button class="btn" data-erg="tudo-lido">✔ Marcar tudo como lido</button>' : ''}<button class="btn w" data-erg="limpar">🗑 Limpar a lista</button></div>`;
+    $('vErros').innerHTML = h;
+  }
+
   function badge() {
+    const en = errosDe().filter((e) => !e.l).length, eb = $('erN'); if (eb) { eb.textContent = en > 99 ? '99+' : en; eb.hidden = !en; }
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.2'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.3'}`; }
   }
   function render() {
     REG = [];
     badge();
-    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else controle();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else controle();
   }
   const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
 
@@ -977,6 +1007,9 @@
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
     }
     if (el.dataset.emg) { const [op, s] = el.dataset.emg.split(':'); const t = { 'mlk:parar': 'PARAR todo o Mercado Livre (rotinas e cópias)', 'mlk:religar': 'Religar o Mercado Livre', 'spk:1': 'PARAR a Shopee (botão de emergência)', 'spk:0': 'Retomar a Shopee' }[el.dataset.emg]; return confirma(t + '?', () => ctl(op, '', s, '', t)); }
+    if (el.dataset.ern != null) { SO_NL = el.dataset.ern === '1'; return render(); }
+    if (el.dataset.er) { usarConta(+el.dataset.ci || 0); const i = el.dataset.er.indexOf(':'); const op = el.dataset.er.slice(0, i), id = el.dataset.er.slice(i + 1); marcaErro(+el.dataset.ci || 0, op, id); return ctl('er', id, op, '', op === 'lido' ? 'Erro lido' : 'Apagar erro'); }
+    if (el.dataset.erg) { const op = el.dataset.erg; const rot = op === 'limpar' ? 'Limpar a lista de erros' : 'Marcar todos os erros como lidos'; return confirma(rot + '?', () => contas().forEach((ct, ci) => { if (((ct.D || {}).er || []).length) { usarConta(ci); marcaErro(ci, op); ctl('er', '', op, '', rot); } })); }
     if (el.dataset.ci != null && (el.dataset.ag || el.dataset.agg)) usarConta(+el.dataset.ci);
     if (el.dataset.agg) { const i = el.dataset.agg.lastIndexOf(':'); const ids = el.dataset.agg.slice(0, i).split(','), a = el.dataset.agg.slice(i + 1); const rot = (a === 'pausar' ? 'Pausar' : 'Retomar') + ` ${ids.length} horário(s)`; return confirma(rot + '?', () => ids.forEach((id) => ctl('ag', id, a, '', rot))); }
     if (el.dataset.ag) { const i = el.dataset.ag.lastIndexOf(':'); const id = el.dataset.ag.slice(0, i), a = el.dataset.ag.slice(i + 1); const t = (((contas()[CX] || {}).D || {}).ag || []).find((x) => x.i === id) || {}; const rot = { rodar: 'Rodar agora', pausar: 'Pausar', retomar: 'Retomar', apagar: 'Apagar' }[a] + ': ' + (t.t || '') + ' ' + (t.h || ''); return a === 'pausar' || a === 'retomar' ? ctl('ag', id, a, '', rot) : confirma(rot + '?', () => ctl('ag', id, a, '', rot)); }
