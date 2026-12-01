@@ -1,0 +1,9 @@
+
+
+## Central 5.0: visual novo
+
+Padrão visual MLF BRASIL, com fonte Sora e as cores #0B1C2D, #1E3A5F, #2563EB, #22C55E, #EF4444, #F59E0B e #E5E7EB. Ícones em traço. No celular a navegação fica numa barra embaixo; em tela larga, num trilho lateral.
+
+- **Início:** indicadores de vendas, pedidos, ROAS e pendências (com a variação contra ontem), faturamento dos 7 dias (total, variação contra os 7 dias anteriores e média por dia), ações rápidas, alerta "Precisa de você agora" e status dos computadores.
+- **Resolver:** chips por urgência (Tudo, Urgentes, Para ação, Pode esperar), filtros por tópico e por marketplace, cartões compactos (cliente, valor, prazo e motivo) e devoluções vencidas em destaque.
+- **Lojas:** cada loja com a sua marca, o status da conexão e os indicadores do dia, um resumo das lojas e atalhos para anúncios, desempenho e configurações.

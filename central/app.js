@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -10,7 +10,7 @@
   const tg = window.Telegram && window.Telegram.WebApp;
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const money = (v) => 'R$ ' + (+v || 0).toFixed(2).replace('.', ',');
+  const money = (v) => 'R$ ' + (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money0 = (v) => 'R$ ' + Math.round(+v || 0).toLocaleString('pt-BR');
   let D = null; // dados da conta em uso (as telas de detalhe leem daqui)
   let atual = null; // { tipo, item }
@@ -611,125 +611,197 @@
   const verNum2 = (v) => String(v || '0').split('.').map(Number).reduce((t, x, i) => t + (x || 0) * [1e6, 1e3, 1][i], 0);
   const novaExt = (ct) => verNum2(ct.ver || (ct.D && ct.D.ver)) >= verNum2('5.96.0') && !!(ct.D && ct.D.rb);
 
+  // ---------- Central 5.0: ícones (traço, mesma família) ----------
+  const SV = (d) => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+  const IC = {
+    cart: SV('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/>'),
+    box: SV('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
+    target: SV('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+    alert: SV('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
+    clip: SV('<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h4"/>'),
+    undo: SV('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+    chart: SV('<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/>'),
+    tagi: SV('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/>'),
+    mega: SV('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
+    print: SV('<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>'),
+    doc: SV('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'),
+    gear: SV('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>'),
+    cal: SV('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+    spark: SV('<path d="M12 3 9.5 9.5 3 12l6.5 2.5L12 21l2.5-6.5L21 12l-6.5-2.5z"/>'),
+    check: SV('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    filter: SV('<path d="M3 5h18M6 12h12M10 19h4"/>'),
+    chat: SV('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),
+    scale: SV('<path d="M12 3v18M5 21h14M3 7h18M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/>'),
+    star: SV('<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>'),
+    dollar: SV('<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'),
+    compass: SV('<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/>'),
+    pulse: SV('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+    bell: SV('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+    chev: '›',
+  };
+
   // ---------- fila única por urgência ----------
+  // u: 0 urgente · 1 para ação · 2 pode esperar · mk: 'sp' Shopee, 'ml' Mercado Livre, '' sistema/geral
   function fila() {
     const out = [];
     contas().forEach((ct, ci) => {
       const d = ct.D || {};
       let tp = 'atd';
-      const add = (u, tit, dir, sub, msg, fn, prazo) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome, tp });
-      for (const c of d.casos || []) { tp = mkDe(c) === 'reclamacao' ? 'rec' : 'atd'; add(mkDe(c) === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">RASCUNHO PRONTO</span>' : ''}${c.hj ? '<span class="tag w">HOJE</span>' : ''}🏪 ${esc(c.lj)}`, '⚠️ ' + c.mo, () => caso(c)); }
+      const add = (u, tit, dir, sub, msg, fn, prazo, x) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome, tp, mk: (x && x.mk) || '', venc: !!(x && x.venc) });
+      for (const c of d.casos || []) { const m = mkDe(c); tp = m === 'reclamacao' ? 'rec' : 'atd'; add(m === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">Rascunho pronto</span>' : ''}${c.hj ? '<span class="tag w">Hoje</span>' : ''}${esc(c.lj)}`, c.mo, () => caso(c), 0, { mk: m ? 'ml' : '' }); }
       tp = 'dev';
-      for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução · ' + (x.co || x.pe), money(x.rv), `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'VENCIDA' : h < 48 ? 'VENCE EM ' + Math.round(h) + ' H' : 'PRAZO ' + Math.round(h / 24) + ' DIAS'}</span>SHOPEE`, '❓ ' + x.mo, () => dev(x), x.pz); }
+      for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução – ' + (x.co || x.pe), money(x.rv), `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'Vencida' : h < 48 ? 'Vence em ' + Math.round(h) + ' h' : 'Prazo ' + Math.round(h / 24) + ' dias'}</span>`, x.mo, () => dev(x), x.pz, { mk: 'sp', venc: h <= 0 }); }
       const a = d.atd || {};
       tp = 'atd';
-      for (const x of a.duv || []) add(1, 'Dúvida do atendente', x.n > 1 ? x.n + ' conversas' : '', `${x.lj ? '🏪 ' + esc(x.lj) : ''}`, x.q, () => duvida(x));
+      for (const x of a.duv || []) add(1, 'Dúvida do atendente', x.n > 1 ? x.n + ' conversas' : '', `${x.lj ? esc(x.lj) : ''}`, x.q, () => duvida(x));
       tp = 'ava';
-      for (const x of a.rev || []) add(2, 'Resposta de avaliação ' + '★'.repeat(x.e || 0), '', `${x.st === 'revisar' ? '<span class="tag w">REVISAR</span>' : '<span class="tag g">PRONTA</span>'}${esc(x.lj || '')}`, x.c ? '👤 "' + x.c + '"' : x.p, () => avaliacao(x));
-      for (const t of ['pre', 'cam']) for (const x of (d[t] || {}).cmd || []) { tp = t; add(1, 'Comando: "' + x.tx + '"', quando(x.at), `<span class="tag w">APROVAR</span>${x.it ? x.it + ' anúncio(s)' : ''}`, x.d, () => comando(t, x)); }
+      for (const x of a.rev || []) add(2, 'Resposta de avaliação ' + '★'.repeat(x.e || 0), '', `${x.st === 'revisar' ? '<span class="tag w">Revisar</span>' : '<span class="tag g">Pronta</span>'}${esc(x.lj || '')}`, x.c ? '"' + x.c + '"' : x.p, () => avaliacao(x));
+      for (const t of ['pre', 'cam']) for (const x of (d[t] || {}).cmd || []) { tp = t; add(1, 'Comando: "' + x.tx + '"', quando(x.at), `<span class="tag w">Aprovar</span>${x.it ? x.it + ' anúncio(s)' : ''}`, x.d, () => comando(t, x)); }
       tp = 'pre';
-      if (d.pre && d.pre.mlp) add(1, `${d.pre.mlp.n} ajuste(s) de preço no ML`, quando(d.pre.mlp.at), '<span class="tag w">APROVAR</span>', '', () => precoMl(d.pre.mlp));
+      if (d.pre && d.pre.mlp) add(1, `${d.pre.mlp.n} ajuste(s) de preço no ML`, quando(d.pre.mlp.at), '<span class="tag w">Aprovar</span>', '', () => precoMl(d.pre.mlp), 0, { mk: 'ml' });
       const cm = d.cam || {};
       tp = 'cam';
-      if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">APROVAR</span>SHOPEE ADS', '', () => dataForte(cm.df));
-      for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', `<span class="tag w">APROVAR</span>${x.lj === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE'}`, (x.it || []).slice(0, 3).join(' · '), () => lote(x));
-      for (const x of cm.tit || []) add(2, 'Título/descrição novos', quando(x.at), '<span class="tag">SHOPEE</span>', x.para ? '→ ' + x.para : '', () => titulo(x));
+      if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">Aprovar</span>Shopee Ads', '', () => dataForte(cm.df), 0, { mk: 'sp' });
+      for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', '<span class="tag w">Aprovar</span>', (x.it || []).slice(0, 3).join(' · '), () => lote(x), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
+      for (const x of cm.tit || []) add(2, 'Título/descrição novos', quando(x.at), '', x.para ? '→ ' + x.para : '', () => titulo(x), 0, { mk: 'sp' });
       const pl = d.pl || {};
       tp = 'pl';
-      for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">PLANO DO GERENTE</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
-      for (const x of pl.sp || []) if (!x.b) add(2, 'Estratégia: ' + x.t, x.sc ? x.sc + ' pts' : '', '<span class="tag">PLANO SHOPEE</span>', x.r, () => tarefaSp(x));
+      for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">Plano do gerente</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
+      for (const x of pl.sp || []) if (!x.b) add(2, 'Estratégia: ' + x.t, x.sc ? x.sc + ' pts' : '', '<span class="tag">Plano Shopee</span>', x.r, () => tarefaSp(x), 0, { mk: 'sp' });
       const md = d.med;
       tp = 'sis';
-      if (md && (md.pr || []).length) add(md.pr.some((p) => p.n) ? 0 : 1, `${md.pr.length} parada(s) no sistema`, '', '<span class="tag r">MÉDICO</span>', md.pr.map((p) => p.t).join(' · '), () => lista('med'));
+      if (md && (md.pr || []).length) add(md.pr.some((p) => p.n) ? 0 : 1, `${md.pr.length} parada(s) no sistema`, '', '<span class="tag r">Médico</span>', md.pr.map((p) => p.t).join(' · '), () => lista('med'));
       const pd = d.ped; const nEt = pd ? (pd.l || []).filter((x) => x.st === 'p' && !x.et).length : 0;
       tp = 'ped';
-      if (nEt) add(1, `${nEt} etiqueta(s) por imprimir`, '', '<span class="tag w">SHOPEE</span>', `${pd.total} pedido(s) esperando envio`, () => lista('ped'));
+      if (nEt) add(1, `${nEt} etiqueta(s) por imprimir`, '', '', `${pd.total} pedido(s) esperando envio`, () => lista('ped'), 0, { mk: 'sp' });
       tp = 'sis';
-      if ((d.vid || []).length) add(2, `${d.vid.length} vídeo(s) com erro`, '', '<span class="tag">SHOPEE</span>', '', () => lista('vid'));
+      if ((d.vid || []).length) add(2, `${d.vid.length} vídeo(s) com erro`, '', '', '', () => lista('vid'), 0, { mk: 'sp' });
       tp = 'av';
-      for (const t of (d.nt || []).filter((x) => x.l <= 1)) add(t.l, t.lj, '', '<span class="tag">AVISO</span>', t.t, null);
+      for (const t of (d.nt || []).filter((x) => x.l <= 1)) add(t.l, t.lj, '', '<span class="tag">Aviso</span>', t.t, null);
     });
     return out.sort((a, b) => a.u - b.u || (a.prazo && b.prazo ? a.prazo - b.prazo : a.prazo ? -1 : b.prazo ? 1 : 0));
   }
 
   // ---------- Início ----------
-  function loginCard(msg) {
+  function loginCard(msg, compacto) {
     const s = lsG();
+    if (compacto && !msg) return `<details class="card login"><summary><span><b>Ver todas as contas ao vivo</b><small>Entre com o login do MLF Sistema</small></span><i>›</i></summary><div class="lgbody">${loginCard('', false).replace(/^<div class="card">|<\/div>$/g, '')}</div></details>`;
     return `<div class="card"><h3>VER TODAS AS CONTAS AO VIVO</h3><p>Entre com o login do <b>MLF Sistema</b>: a Central passa a mostrar todas as suas contas (todos os computadores), sempre atualizada, e as ações vão direto para o computador certo, sem fechar esta tela.</p>
-      <input class="f" id="fbEmail" type="email" autocomplete="username" placeholder="e-mail" value="${esc((s || {}).email || '')}" style="margin:6px 0">
+      <input class="f" id="fbEmail" type="email" autocomplete="username" placeholder="e-mail" value="${esc((s || {}).email || '')}" style="margin:8px 0 6px">
       <input class="f" id="fbSenha" type="password" autocomplete="current-password" placeholder="senha" style="margin:0 0 8px">
       ${msg ? `<p>⚠️ ${esc(msg)}</p>` : ''}<button class="btn" data-fb="entrar" style="width:100%">Entrar</button><p class="hint2">A senha não fica guardada: só a chave de acesso, neste celular.</p></div>`;
   }
   let loginMsg = '';
-  function grafico(cs) {
+  // histórico por dia somando as contas: { 'AAAA-MM-DD': { ml, sp, mv, so } }
+  function porDia(cs) {
     const dias = {};
-    for (const ct of cs) for (const h of (ct.D && ct.D.h14) || []) { const x = dias[h.d] || (dias[h.d] = { ml: 0, sp: 0 }); x.ml += +h.mt || 0; x.sp += +h.sr || 0; }
-    const ks = Object.keys(dias).sort().slice(-7);
-    if (ks.length < 2) return `<p class="hint2">O gráfico dos 7 dias vai enchendo conforme os dias passam (a extensão guarda 1 ponto por dia).</p>`;
-    const mx = Math.max(1, ...ks.map((k) => dias[k].ml + dias[k].sp));
-    const W = 300, H = 110, bw = W / ks.length;
-    const bars = ks.map((k, i) => { const x = dias[k]; const hm = (x.ml / mx) * (H - 22), hs = (x.sp / mx) * (H - 22); const X = i * bw + 6, w = bw - 12; return `<rect x="${X}" y="${H - 16 - hs}" width="${w}" height="${hs}" rx="3" fill="#f45a43"/><rect x="${X}" y="${H - 16 - hs - hm}" width="${w}" height="${hm}" rx="3" fill="#f8cf43"/><text x="${X + w / 2}" y="${H - 3}" text-anchor="middle" font-size="9" fill="#8ea6b8">${k.slice(8)}/${k.slice(5, 7)}</text>`; }).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Faturamento dos últimos dias">${bars}</svg><p class="hint2"><span style="color:#f8cf43">■</span> Mercado Livre <span style="color:#f45a43">■</span> Shopee · faturamento por dia · maior dia ${money0(mx)}</p>`;
+    for (const ct of cs) for (const h of (ct.D && ct.D.h14) || []) { const x = dias[h.d] || (dias[h.d] = { ml: 0, sp: 0, mv: 0, so: 0 }); x.ml += +h.mt || 0; x.sp += +h.sr || 0; x.mv += +h.mv || 0; x.so += +h.so || 0; }
+    return dias;
+  }
+  const varPct = (a, b) => (b > 0 ? Math.round((a / b - 1) * 1000) / 10 : null);
+  const varTxt = (p, rot) => (p == null ? '' : `<span class="${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '▲ +' : '▼ '}${String(p).replace('.', ',')}%</span>${rot ? ` <span>${rot}</span>` : ''}`);
+  function grafico(cs) {
+    const dias = porDia(cs);
+    const ks = Object.keys(dias).sort();
+    const ult = ks.slice(-7);
+    if (ult.length < 2) return `<p class="hint2">O gráfico dos 7 dias vai enchendo conforme os dias passam (a extensão guarda 1 ponto por dia).</p>`;
+    const tot = (l) => l.reduce((t, k) => t + dias[k].ml + dias[k].sp, 0);
+    const t7 = tot(ult), ant = ks.slice(-14, -7), tA = ant.length >= 3 ? tot(ant) : 0;
+    const mx = Math.max(1, ...ult.map((k) => dias[k].ml + dias[k].sp));
+    const W = 320, H = 150, base = H - 20, bw = W / ult.length, hoje = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+    const grid = [0.25, 0.5, 0.75, 1].map((f) => `<line x1="0" x2="${W}" y1="${base - f * (base - 8)}" y2="${base - f * (base - 8)}" stroke="rgba(148,178,214,.10)"/>`).join('');
+    const bars = ult.map((k, i) => {
+      const x = dias[k]; const hs = (x.sp / mx) * (base - 8), hm = (x.ml / mx) * (base - 8); const X = i * bw + bw * 0.22, w = bw * 0.56;
+      const parcial = k === hoje;
+      return `<rect x="${X}" y="${base - hs}" width="${w}" height="${Math.max(0, hs)}" rx="3" fill="#ee4d2d" ${parcial ? 'opacity=".55"' : ''}/><rect x="${X}" y="${base - hs - hm}" width="${w}" height="${Math.max(0, hm)}" rx="3" fill="#facc15" ${parcial ? 'opacity=".55"' : ''}/><text x="${X + w / 2}" y="${H - 4}" text-anchor="middle" font-size="9.5" fill="#94a8bf">${k.slice(8)}/${k.slice(5, 7)}</text>`;
+    }).join('');
+    return `<div class="fat"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Faturamento dos últimos 7 dias">${grid}${bars}</svg>
+      <div class="tot"><div><small>Total (7 dias)</small><b>${money0(t7)}</b>${varTxt(tA ? varPct(t7, tA) : null, 'vs 7 dias antes')}</div><div><small>Média por dia</small><b>${money0(t7 / ult.length)}</b></div></div></div>`;
+  }
+  const nomeUsuario = () => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; return u ? String(u.first_name || '').trim() : ''; } catch (e) { return ''; } };
+  function iniciais() {
+    try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; if (u && u.first_name) return ((u.first_name || '')[0] + ((u.last_name || '')[0] || (u.first_name || '')[1] || '')).toUpperCase(); } catch (e) { /* sem Telegram */ }
+    const s = lsG(); const e = s && s.email ? s.email.replace(/@.*/, '') : '';
+    return e ? e.slice(0, 2).toUpperCase() : 'MLF';
   }
   function inicio() {
     const cs = contas();
-    let h = '';
-    if (MODO !== 'fb') h += loginCard(loginMsg);
+    const nm = nomeUsuario();
+    const agora = new Date();
+    let h = `<div class="pg pgrow"><div><h1>Olá${nm ? ', ' + esc(nm) : ''} 👋</h1><p>Aqui está o resumo da sua operação hoje.</p></div><span class="datechip">${IC.cal} ${esc(agora.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ de /g, ' ').replace('.', ''))}, ${esc(agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</span></div>`;
+    if (MODO !== 'fb' && !cs.length) h += loginCard(loginMsg);
     const quem = () => { const s0 = lsG(); return MODO === 'fb' && s0 ? `<p class="hint2">Conectado como ${esc(s0.email || '')} · <button class="textbtn" data-fb="sair">sair</button></p>` : ''; };
     if (!cs.length) { $('vInicio').innerHTML = h + vazio(MODO === 'fb' ? 'Nenhuma conta mandou dados ainda. Atualize a extensão MLF BRASIL para a 5.96.0 em cada computador: em até 10 minutos as contas aparecem aqui.' : 'Sem dados: entre com o login acima ou abra pelo botão "🖥️ Abrir Central MLF" do robô.') + quem(); return; }
-    // semáforo
-    const niv = cs.map((ct) => (MODO === 'fb' && !online(ct) ? 2 : ((ct.D && ct.D.sd) || { n: 0 }).n));
-    const g = Math.max(0, ...niv);
-    const COR = ['#3ed6a0', '#f5c56b', '#ff6b6b'], TIT = ['Tudo funcionando', 'Atenção', 'Precisa de você agora'];
-    h += `<div class="card sem"><div class="semtop"><i style="background:${COR[g]}"></i><div><div class="big" style="font-size:18px">${TIT[g]}</div><small>${cs.length} computador(es) · toque numa conta para ver os detalhes</small></div></div>`
-      + cs.map((ct, ci) => { const sd = (ct.D && ct.D.sd) || { n: 0, it: [] }; const off = MODO === 'fb' && !online(ct); const n = off ? 2 : sd.n; return `<button class="semrow" ${reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)}><i style="background:${COR[n]}"></i><span><b>${esc(ct.nome)}</b><small>${off ? '⚠️ sem sinal ' + ha(ct.at) + ': computador desligado ou Chrome fechado' : (sd.it || []).slice(0, 2).map((x) => x.t).join(' · ') || 'tudo certo'} · ${ha(ct.at)}</small></span><b>›</b></button>`; }).join('') + '</div>';
-    // números de hoje
+    // números de hoje (todas as contas)
     let mv = 0, mt = 0, so = 0, sr = 0, ac = 0, ag = 0, spd = '';
     for (const ct of cs) { const r = (ct.D && ct.D.rs) || {}; if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; } if (r.sp) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; } if (r.ads) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; } }
-    h += `<div class="kpis"><div class="kpi"><small>🟡 Mercado Livre hoje</small><b>${money0(mt)}</b><span>${mv} venda(s)</span></div><div class="kpi"><small>🟠 Shopee ${spd ? spd.slice(8) + '/' + spd.slice(5, 7) : ''}</small><b>${money0(sr)}</b><span>${so} pedido(s)</span></div><div class="kpi"><small>📣 Shopee Ads</small><b>${ac ? 'ROAS ' + (ag / ac).toFixed(1).replace('.', ',') : '—'}</b><span>${ac ? 'gasto ' + money0(ac) : 'sem rodada'}</span></div></div>`;
-    h += `<div class="card"><h3>ÚLTIMOS 7 DIAS</h3>${grafico(cs)}</div>`;
-    const f = fila(), urg = f.filter((x) => x.u === 0).length, ap = f.filter((x) => x.u === 1).length;
-    h += `<button class="need" data-tab="vResolver"><span class="n">${urg + ap}</span><span><b>Precisa de você</b><small>${urg ? urg + ' urgente(s) · ' : ''}${ap} para aprovar/resolver${f.length > urg + ap ? ' · ' + (f.length - urg - ap) + ' podem esperar' : ''}</small></span><b>›</b></button>`;
+    const dias = porDia(cs), ks = Object.keys(dias).sort(), dOnt = ks.length >= 2 ? dias[ks[ks.length - 2]] : null;
+    const vendas = mt + sr, pedidos = mv + so;
+    const f = fila(), urg = f.filter((x) => x.u === 0).length, ap = f.filter((x) => x.u === 1).length, esp = f.length - urg - ap;
+    h += `<div class="kpis">
+      <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas (hoje)</small><b>${money0(vendas)}</b>${dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
+      <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos</small><b>${pedidos}</b>${dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
+      <div class="kpi t"><div class="ic">${IC.target}</div><small>ROAS</small><b>${ac ? (ag / ac).toFixed(1).replace('.', ',') : '—'}</b><span>${ac ? 'gasto ' + money0(ac) + ' em Ads' : 'Shopee Ads sem rodada'}</span></div>
+      <button class="kpi r" data-tab="vResolver"><div class="ic">${IC.alert}</div><small>Pendências</small><b>${urg + ap}</b><span>${urg} urgente(s)</span><i class="go">${IC.chev}</i></button></div>`;
+    h += `<div class="card"><div class="cardhead wrap"><h4>Faturamento (últimos 7 dias)</h4><div class="lg"><span><i style="background:#ee4d2d"></i>Shopee</span><span><i style="background:#facc15"></i>Mercado Livre</span></div></div>${grafico(cs)}</div>`;
+    // atalhos
+    const atalhos = [['vResolver', IC.clip, 'Resolver pendências', 'data-tab="vResolver"'], ['dev', IC.undo, 'Ver devoluções', 'data-atalho="dev"'], ['anc', IC.chart, 'Analisar anúncios', 'data-go="anc"'], ['pre', IC.tagi, 'Ajustar preços', 'data-atalho="pre"'],
+      MODO === 'fb' ? ['etq', IC.print, 'Etiquetas no chat', 'data-qa="etq"'] : ['painel', IC.mega, 'Painel no chat', 'data-command="painel"']];
+    h += `<h3 class="tt2">Ações rápidas</h3><div class="atalhos">${atalhos.map(([, ic, t, at]) => `<button class="atalho" ${at}><i>${ic}</i>${esc(t)}</button>`).join('')}</div>`;
+    // alerta
+    h += urg + ap ? `<button class="need" data-tab="vResolver"><span class="n">${IC.spark}</span><span><b>Precisa de você agora</b><small>${urg} urgente(s) · ${ap} para ação · ${esp} podem esperar</small></span><b>${IC.chev}</b></button>`
+      : `<button class="need ok" data-tab="vResolver"><span class="n">${IC.check}</span><span><b>Tudo em dia</b><small>Nada urgente${esp ? ' · ' + esp + ' item(ns) podem esperar' : ''}</small></span><b>${IC.chev}</b></button>`;
+    // computadores (semáforo)
+    const niv = cs.map((ct) => (MODO === 'fb' && !online(ct) ? 2 : ((ct.D && ct.D.sd) || { n: 0 }).n));
+    const g = Math.max(0, ...niv);
+    const COR = ['#22c55e', '#f59e0b', '#ef4444'], TIT = ['Sistema funcionando', 'Sistema pede atenção', 'Sistema parado em algum computador'];
+    h += `<div class="card sem"><div class="semtop"><i style="background:${COR[g]}"></i><div><b>${TIT[g]}</b><small>${cs.length} computador(es) · toque para ver robôs e saúde</small></div></div>`
+      + cs.map((ct, ci) => { const sd = (ct.D && ct.D.sd) || { n: 0, it: [] }; const off = MODO === 'fb' && !online(ct); const n = off ? 2 : sd.n; return `<button class="semrow" ${reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)}><i style="background:${COR[n]}"></i><span><b>${esc(ct.nome)}</b><small>${off ? 'sem sinal ' + ha(ct.at) + ': computador desligado ou Chrome fechado' : (sd.it || []).slice(0, 2).map((x) => x.t).join(' · ') || 'tudo certo'} · ${ha(ct.at)}</small></span><b>${IC.chev}</b></button>`; }).join('') + '</div>';
     h += `<div class="upd"><span>${MODO === 'fb' ? `Ao vivo · conferido ${ha(lidoEm)}` : D ? `Dados do link · ${quando(D.at)}${D.cut ? ' · resumido' : ''}` : ''}</span><button data-a2="refresh" type="button">↻ Atualizar dados</button></div>`;
+    if (MODO !== 'fb') h += loginCard(loginMsg, true);
     h += quem();
     $('vInicio').innerHTML = h;
   }
 
   // ---------- Resolver ----------
-  // Central 4.2: Resolver organizado por TÓPICOS (dentro de cada um, o mais urgente primeiro)
+  // Central 5.0: urgência (chips) + tópico e marketplace (filtros) + cartões compactos; dentro de cada tópico, o mais urgente primeiro
   const TOPICOS = {
-    rec: ['⚖️', 'Reclamações e mediações', 'Mercado Livre'], dev: ['↩️', 'Devoluções e reembolsos', 'Shopee'],
-    atd: ['💬', 'Atendimento', 'casos do Duoke e do ML, dúvidas do atendente'], ava: ['⭐', 'Avaliações', 'respostas para aprovar'],
-    pre: ['💲', 'Preços', 'comandos e ajustes para aprovar'], cam: ['📣', 'Campanhas e anúncios', 'Ads, data forte, lotes, títulos'],
-    pl: ['🧭', 'Plano do gerente', 'tarefas e estratégias'], ped: ['📦', 'Pedidos e etiquetas', 'Shopee'],
-    sis: ['🩺', 'Sistema', 'paradas e vídeos com erro'], av: ['🔔', 'Avisos', 'o que o sistema notou'],
+    rec: [IC.scale, 'Reclamações e mediações', 'Mercado Livre'], dev: [IC.undo, 'Devoluções e reembolsos', 'Shopee'],
+    atd: [IC.chat, 'Atendimento', 'casos do Duoke e do ML, dúvidas do atendente'], ava: [IC.star, 'Avaliações', 'respostas para aprovar'],
+    pre: [IC.dollar, 'Preços', 'comandos e ajustes para aprovar'], cam: [IC.mega, 'Campanhas e anúncios', 'Ads, data forte, lotes, títulos'],
+    pl: [IC.compass, 'Plano do gerente', 'tarefas e estratégias'], ped: [IC.box, 'Pedidos e etiquetas', 'Shopee'],
+    sis: [IC.pulse, 'Sistema', 'paradas e vídeos com erro'], av: [IC.bell, 'Avisos', 'o que o sistema notou'],
   };
-  const DOT = ['🔴', '🟠', '⚪'];
+  const MKN = { sp: 'Shopee', ml: 'Mercado Livre' };
   const ABERTO = new Set();
-  let SO_URG = false;
+  let SO_URG = false, FU = 0, FT = '', FM = '';
+  const cardPc = (x, multi) => `<button class="item pc u${x.u}${x.venc ? ' venc' : ''}" ${x.fn ? reg(x.fn, x.ci) : 'data-info="1"'}><i class="d dotu${x.u}"></i><span class="tit">${esc(x.tit)}</span><span class="val">${esc(x.dir || '')}</span><span class="ch">${x.fn ? IC.chev : ''}</span>
+    <span class="sub">${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</span>${x.msg ? `<span class="mot">${IC.doc}<span>${esc(x.msg)}</span></span>` : ''}</button>`;
   function resolver() {
     const todos = fila();
-    const f = SO_URG ? todos.filter((x) => x.u === 0) : todos;
+    if (SO_URG && !FU) FU = 1;
+    const porU = (u) => todos.filter((x) => x.u === u).length;
+    const f = todos.filter((x) => (!FU || x.u === FU - 1) && (!FT || x.tp === FT) && (!FM || x.mk === FM));
     const pend = pendG().filter((p) => contas().some((c) => c.id === p.c)); // só as desta conta do MLF Sistema
     const multi = contas().length > 1;
-    const nU = todos.filter((x) => x.u === 0).length, nA = todos.filter((x) => x.u === 1).length, nE = todos.filter((x) => x.u === 2).length;
-    let h = `<div class="head"><div><div class="eyebrow">POR TÓPICO</div><h2>Resolver</h2></div></div>`;
-    h += `<div class="chips"><button class="chip ${SO_URG ? '' : 'on'}" data-fu="0">Tudo (${todos.length})</button><button class="chip ${SO_URG ? 'on' : ''}" data-fu="1">🔴 Só urgentes (${nU})</button></div>`;
-    h += `<p class="hint2">🔴 ${nU} urgente(s) · 🟠 ${nA} para aprovar/resolver · ⚪ ${nE} podem esperar</p>`;
-    if (pend.length) h += `<div class="card" style="border-color:#2386d0"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
+    let h = `<div class="pg"><h1>Resolver</h1><p>Pendências que precisam da sua atenção.</p></div>`;
+    h += `<div class="chips"><button class="chip ${FU === 0 ? 'on' : ''}" data-fu="0">Tudo (${todos.length})</button><button class="chip ${FU === 1 ? 'on' : ''}" data-fu="1"><i class="d dotu0"></i>Urgentes (${porU(0)})</button><button class="chip ${FU === 2 ? 'on' : ''}" data-fu="2"><i class="d dotu1"></i>Para ação (${porU(1)})</button><button class="chip ${FU === 3 ? 'on' : ''}" data-fu="3"><i class="d dotu2"></i>Pode esperar (${porU(2)})</button></div>`;
+    const tps = Object.keys(TOPICOS).filter((k) => k === FT || todos.some((x) => x.tp === k));
+    h += `<div class="filtros"><select id="fTop" aria-label="Tópico"><option value="">Todos os tópicos</option>${tps.map((k) => `<option value="${k}" ${FT === k ? 'selected' : ''}>${esc(TOPICOS[k][1])} (${todos.filter((x) => x.tp === k).length})</option>`).join('')}</select><select id="fMk" aria-label="Marketplace"><option value="">Todos os canais</option><option value="sp" ${FM === 'sp' ? 'selected' : ''}>Shopee</option><option value="ml" ${FM === 'ml' ? 'selected' : ''}>Mercado Livre</option></select></div>`;
+    if (pend.length) h += `<div class="card" style="border-color:rgba(59,130,246,.5)"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
     const grupos = Object.keys(TOPICOS).map((k) => ({ k, l: f.filter((x) => x.tp === k) })).filter((g) => g.l.length)
       .sort((a, b) => Math.min(...a.l.map((x) => x.u)) - Math.min(...b.l.map((x) => x.u)) || b.l.length - a.l.length);
     for (const g of grupos) {
       const [ic, nome, sub] = TOPICOS[g.k];
       const u = Math.min(...g.l.map((x) => x.u));
       const urg = g.l.filter((x) => x.u === 0).length;
-      const aberto = ABERTO.has(g.k) || (!ABERTO.has('-' + g.k) && (u === 0 || g.l.length <= 3 || grupos.length === 1));
-      h += `<div class="topico ${aberto ? 'on' : ''}"><button class="tophead" data-top="${g.k}"><span class="ti">${ic}</span><span class="tt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span>${urg ? `<span class="tag r">${urg} URGENTE${urg > 1 ? 'S' : ''}</span>` : ''}<span class="tn">${g.l.length}</span><span class="tc">${aberto ? '▾' : '▸'}</span></button>`;
-      if (aberto) h += `<div class="topbody">${g.l.map((x) => it(x.fn ? reg(x.fn, x.ci) : 'data-info="1"', `${DOT[x.u]} ${x.tit}`, x.dir, (multi ? `<span class="tag">${esc(x.nome)}</span>` : '') + (x.sub || ''), x.msg)).join('')}</div>`;
+      const aberto = ABERTO.has(g.k) || (!ABERTO.has('-' + g.k) && (u === 0 || g.l.length <= 3 || grupos.length === 1 || !!FT));
+      h += `<div class="topico ${aberto ? 'on' : ''}"><button class="tophead" data-top="${g.k}"><span class="ti">${ic}</span><span class="tt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span>${urg ? `<span class="tag r">${urg} urgente${urg > 1 ? 's' : ''}</span>` : ''}<span class="tn">${g.l.length}</span><span class="tc">${aberto ? '▾' : '▸'}</span></button>`;
+      if (aberto) h += `<div class="topbody">${g.l.map((x) => cardPc(x, multi)).join('')}</div>`;
       h += '</div>';
     }
-    if (!f.length) h += vazio(SO_URG ? '✅ Nada urgente agora.' : '✅ Nada esperando você agora.');
-    h += sec('ATENDENTE') + it(reg(() => lista('hist'), CX), 'Histórico de respostas', '', 'corrigir e ensinar o robô', '');
+    if (!f.length) h += vazio(FU === 1 ? '✅ Nada urgente agora.' : todos.length ? 'Nada com esses filtros.' : '✅ Nada esperando você agora.');
+    h += sec('Atendente') + it(reg(() => lista('hist'), CX), 'Histórico de respostas', '', 'corrigir e ensinar o robô', '');
     $('vResolver').innerHTML = h;
   }
 
@@ -740,17 +812,27 @@
     return l;
   }
   function lojas() {
-    let h = `<div class="head"><div><div class="eyebrow">POR CONTA</div><h2>Lojas</h2></div></div>`;
-    contas().forEach((ct, ci) => {
-      const d = ct.D || {}, r = d.rs || {};
-      h += sec(`${ct.nome}${MODO === 'fb' && !online(ct) ? ' · SEM SINAL' : ''}`);
+    const cs = contas();
+    let h = `<div class="pg"><h1>Lojas</h1><p>Gerencie suas contas e desempenho.</p></div>`;
+    let tv = 0, tp = 0, ac = 0, ag = 0;
+    cs.forEach((ct, ci) => {
+      const d = ct.D || {}, r = d.rs || {}, on = !(MODO === 'fb' && !online(ct));
+      if (cs.length > 1) h += `<div class="pc-host">${IC.gear} ${esc(ct.nome)}${on ? '' : ' · sem sinal ' + ha(ct.at)}</div>`;
+      const st = on ? '<span class="st on"><i></i>Ativa</span>' : '<span class="st off"><i></i>Sem sinal</span>';
+      if (r.ml) { tv += +r.ml.t || 0; tp += +r.ml.v || 0; }
+      if (r.sp) { tv += +r.sp.r || 0; tp += +r.sp.o || 0; }
+      if (r.ads) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; }
       for (const l of lojasDe(ct)) {
-        if (l.lj === 'ml') h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark ml">ML</span><span><strong>${esc(l.nm)}</strong><small>${r.ml ? `${r.ml.v} venda(s) hoje · ${money(r.ml.t)}` : 'sem leitura'} · ${r.q == null ? '—' : r.q} pergunta(s) · ${r.cl || 0} reclamação(ões)${r.cld ? ' (' + r.cld + ' em mediação)' : ''}${r.mod ? ' · ' + r.mod + ' moderado(s)' : ''}</small></span><b>›</b></button>`;
-        else h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark sp">S</span><span><strong>${esc(l.nm)}</strong><small>${r.sp ? `${r.sp.o} pedido(s) · ${money(r.sp.r)} (${r.sp.d.slice(8)}/${r.sp.d.slice(5, 7)})` : 'sem coleta'} · ${d.ped ? d.ped.total + ' a enviar' : '—'}${r.ads ? ' · ROAS ' + String(r.ads.roas).replace('.', ',') : ''}${d.nfe && d.nfe.on ? ' · 🧾 NF-e ligada' : ''}${r.viol ? ' · ' + r.viol + ' violação(ões)' : ''}</small></span><b>›</b></button>`;
+        if (l.lj === 'ml') h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark ml">ML</span><span><strong><em>${esc(l.nm)}</em>${st}</strong><small>${r.ml ? `${r.ml.v} venda(s) hoje · ${money(r.ml.t)}` : 'sem leitura'} · ${r.q == null ? '—' : r.q} pergunta(s) · ${r.cl || 0} reclamação(ões)${r.cld ? ' (' + r.cld + ' em mediação)' : ''}${r.mod ? ' · ' + r.mod + ' moderado(s)' : ''}</small></span><b>${IC.chev}</b></button>`;
+        else h += `<button class="loja" ${reg(() => lojaDet(ci, l), ci)}><span class="mark sp">S</span><span><strong><em>${esc(l.nm)}</em>${st}</strong><small>${r.sp ? `${r.sp.o} pedido(s) · ${money(r.sp.r)} (${r.sp.d.slice(8)}/${r.sp.d.slice(5, 7)})` : 'sem coleta'} · ${d.ped ? d.ped.total + ' a enviar' : '—'}${r.ads ? ' · ROAS ' + String(r.ads.roas).replace('.', ',') : ''}${d.nfe && d.nfe.on ? ' · NF-e ligada' : ''}${r.viol ? ' · ' + r.viol + ' violação(ões)' : ''}</small></span><b>${IC.chev}</b></button>`;
       }
       if (!lojasDe(ct).length) h += vazio('Nenhuma loja conectada neste computador.');
     });
-    h += sec('ANÚNCIOS') + it('data-go="anc"', 'Meus anúncios', '', 'Shopee e Mercado Livre · cópia diária no Firebase', '');
+    if (cs.length) h += `<div class="card"><div class="cardhead"><h4>Resumo das lojas (hoje)</h4></div><div class="resumo3"><div class="mini"><i>${IC.cart}</i><span><small>Vendas</small><b>${money0(tv)}</b></span></div><div class="mini"><i>${IC.box}</i><span><small>Pedidos</small><b>${tp}</b></span></div><div class="mini g"><i>${IC.target}</i><span><small>ROAS</small><b>${ac ? (ag / ac).toFixed(1).replace('.', ',') : '—'}</b></span></div></div></div>`;
+    h += `<h3 class="tt2">Ações da loja</h3><div class="menu">
+      <button class="mrow" data-go="anc"><span class="mi">${IC.tagi}</span><span><b>Meus anúncios</b><small>Shopee e Mercado Livre · copiar · analisar</small></span><i>${IC.chev}</i></button>
+      <button class="mrow" ${reg(() => resumoDia(), CX)}><span class="mi">${IC.chart}</span><span><b>Desempenho por loja</b><small>Vendas, gastos, ROAS e evolução</small></span><i>${IC.chev}</i></button>
+      <button class="mrow" data-tab="vControle"><span class="mi">${IC.gear}</span><span><b>Configurações das contas</b><small>Robôs, agenda, emergência e saúde do sistema</small></span><i>${IC.chev}</i></button></div>`;
     $('vLojas').innerHTML = h;
   }
   function lojaDet(ci, l) {
@@ -813,7 +895,12 @@
     $('vControle').innerHTML = h;
   }
 
-  function badge() { const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n; }
+  function badge() {
+    const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
+    const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
+    const av = $('avatar'); if (av) av.textContent = iniciais();
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.0'}`; }
+  }
   function render() {
     REG = [];
     badge();
@@ -829,7 +916,8 @@
     if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
-    if (el.dataset.fu != null) { SO_URG = el.dataset.fu === '1'; return render(); }
+    if (el.dataset.fu != null) { FU = +el.dataset.fu || 0; SO_URG = FU === 1; return render(); }
+    if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; mostra('vResolver'); return render(); }
     if (el.dataset.qa) {
       const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
@@ -878,6 +966,11 @@
     if (el.dataset.ani != null) return anuncio(AN.itens[+el.dataset.ani]);
     if (el.dataset.a === 'abrir' && atual && atual.tipo === 'anc') { const u = atual.item.link; return tg && typeof tg.openLink === 'function' ? tg.openLink(u) : window.open(u, '_blank'); }
     if (el.dataset.a && atual) { haptic(); return atual.tipo === 'caso' ? acaoCaso(el.dataset.a) : atual.tipo === 'vid' ? acaoVid(el.dataset.a) : atual.tipo === 'dev' ? acaoDev(el.dataset.a) : acaoX(el.dataset.a); }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'fTop') { FT = e.target.value; return render(); }
+    if (e.target && e.target.id === 'fMk') { FM = e.target.value; return render(); }
   });
 
   if (tg) {
