@@ -7,3 +7,10 @@ Padrão visual MLF BRASIL, com fonte Sora e as cores #0B1C2D, #1E3A5F, #2563EB, 
 - **Início:** indicadores de vendas, pedidos, ROAS e pendências (com a variação contra ontem), faturamento dos 7 dias (total, variação contra os 7 dias anteriores e média por dia), ações rápidas, alerta "Precisa de você agora" e status dos computadores.
 - **Resolver:** chips por urgência (Tudo, Urgentes, Para ação, Pode esperar), filtros por tópico e por marketplace, cartões compactos (cliente, valor, prazo e motivo) e devoluções vencidas em destaque.
 - **Lojas:** cada loja com a sua marca, o status da conexão e os indicadores do dia, um resumo das lojas e atalhos para anúncios, desempenho e configurações.
+
+
+## Central 5.1: "Faça isso" na devolução
+
+Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em texto, por exemplo: "Ofereça R$ 4,00 para comprar os parafusos; se não aceitar, aguarde a devolução". Vai para a fila com `{action:"dev", op:"fa", code, texto}`. Com "fazer assim nas próximas" marcado, o texto vai prefixado com `[sempre] `.
+
+A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
