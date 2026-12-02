@@ -16,6 +16,13 @@ Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em te
 A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
 
 
+## Central 5.4: novos anúncios sugeridos (Shopee Ads)
+
+No Início, abaixo de "Precisa de você agora", aparecem os produtos que o Gerente sugere anunciar no Shopee Ads (extensão 6.6.0, campo `adn`: `i`, `n`, `it`, `v` veredito, `o` orçamento/dia, `r` meta de ROAS, `e` equilíbrio, `p` preço, `l` lucro/un, `q` vendas 30 dias, `s` situação, `m` motivo, `er` erro, `c` campanha):
+
+- ✅ Criar anúncio (com confirmação) e ✖️ Recusar (não sugere de novo por 30 dias) — comando `ctl`/`adn` com `s` = `ok` ou `nao`;
+- sem sugestões pendentes: botão "Procurar agora" (`s` = `buscar`).
+
 ## Central 5.3: aba Erros
 
 Os erros dos robôs (vídeos, envios, pausas, bloqueios) não vão mais para o chat do Telegram; ficam na aba **Erros** (extensão 6.5.0, campo `er`: `i`, `at`, `ua`, `t`, `m`, `c`, `n` repetições, `l` lido):

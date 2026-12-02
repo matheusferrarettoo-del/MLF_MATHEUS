@@ -765,6 +765,8 @@
     // alerta
     h += urg + ap ? `<button class="need" data-tab="vResolver"><span class="n">${IC.spark}</span><span><b>Precisa de você agora</b><small>${urg} urgente(s) · ${ap} para ação · ${esp} podem esperar</small></span><b>${IC.chev}</b></button>`
       : `<button class="need ok" data-tab="vResolver"><span class="n">${IC.check}</span><span><b>Tudo em dia</b><small>Nada urgente${esp ? ' · ' + esp + ' item(ns) podem esperar' : ''}</small></span><b>${IC.chev}</b></button>`;
+    // v6.6.0 (Central 5.4): novos anúncios sugeridos no Shopee Ads
+    h += adnCard(cs);
     // computadores (semáforo)
     const niv = cs.map((ct) => (MODO === 'fb' && !online(ct) ? 2 : ((ct.D && ct.D.sd) || { n: 0 }).n));
     const g = Math.max(0, ...niv);
@@ -948,6 +950,23 @@
     $('vAgenda').innerHTML = h;
   }
 
+  // ---------- Central 5.4: novos anúncios sugeridos no Shopee Ads (o Gerente sugere; você aprova) ----------
+  const ADN_V = { escalar: 'Escalar', testar: 'Testar', novo: 'Produto novo' };
+  const brl2 = (v) => 'R$ ' + (Math.round((+v || 0) * 100) / 100).toFixed(2).replace('.', ',');
+  const nf1 = (v) => String(Math.round((+v || 0) * 10) / 10).replace('.', ',');
+  function adnCard(cs) {
+    const l = cs.flatMap((ct, ci) => ((ct.D || {}).adn || []).map((x) => ({ ...x, ci, nome: ct.nome })));
+    if (!cs.some((ct) => Array.isArray((ct.D || {}).adn))) return '';
+    const pend = l.filter((x) => x.s === 'pendente' || x.s === 'erro' || x.s === 'criando');
+    const multi = cs.length > 1;
+    let h = `<h3 class="tt2">📣 Novos anúncios sugeridos · Shopee Ads${pend.length ? ` (${pend.length})` : ''}</h3>`;
+    if (!pend.length) return h + `<div class="card"><p>Nenhuma sugestão esperando você. O Gerente procura todo dia produtos sem campanha que valem anúncio.</p><div class="row2" style="margin-top:8px">${cs.map((ct, ci) => Array.isArray((ct.D || {}).adn) ? `<button class="btn s" data-ci="${ci}" data-adn="buscar:">🔎 Procurar agora${multi ? ' · ' + esc(ct.nome) : ''}</button>` : '').join('')}</div></div>`;
+    return h + pend.slice(0, 8).map((x) => `<div class="card"><div class="cardhead"><h4>${esc(x.n)}</h4><span class="tag ${x.v === 'escalar' ? 'g' : 'w'}">${ADN_V[x.v] || esc(x.v)}</span></div>
+      <small>${x.q} venda(s)/30 dias · preço ${brl2(x.p)} · lucro ${brl2(x.l)}/un${multi ? ' · ' + esc(x.nome) : ''}</small>
+      <p style="margin-top:6px">Lance automático · meta de ROAS <b>${nf1(x.r)}</b> (equilíbrio ${nf1(x.e)}) · <b>${brl2(x.o)}/dia</b></p>${x.m ? `<small>${esc(x.m)}</small>` : ''}${x.er ? `<p style="color:#fca5a5;margin-top:6px">${esc(x.er)}</p>` : ''}
+      ${x.s === 'criando' ? '<p style="margin-top:8px">⏳ criando…</p>' : `<div class="row2" style="margin-top:8px"><button class="btn ok" data-ci="${x.ci}" data-adn="ok:${esc(x.i)}">✅ ${x.s === 'erro' ? 'Tentar de novo' : 'Criar anúncio'}</button><button class="btn s" data-ci="${x.ci}" data-adn="nao:${esc(x.i)}">✖️ Recusar</button></div>`}</div>`).join('');
+  }
+
   // ---------- Erros (Central 5.3): os erros não vão mais para o chat do Telegram ----------
   let SO_NL = true;
   function marcaErro(ci, op, id) {
@@ -982,7 +1001,7 @@
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.3'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.4'}`; }
   }
   function render() {
     REG = [];
@@ -1007,6 +1026,11 @@
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
     }
     if (el.dataset.emg) { const [op, s] = el.dataset.emg.split(':'); const t = { 'mlk:parar': 'PARAR todo o Mercado Livre (rotinas e cópias)', 'mlk:religar': 'Religar o Mercado Livre', 'spk:1': 'PARAR a Shopee (botão de emergência)', 'spk:0': 'Retomar a Shopee' }[el.dataset.emg]; return confirma(t + '?', () => ctl(op, '', s, '', t)); }
+    if (el.dataset.adn) { const ci = +el.dataset.ci || 0; usarConta(ci); const i = el.dataset.adn.indexOf(':'); const op = el.dataset.adn.slice(0, i), id = el.dataset.adn.slice(i + 1);
+      if (op === 'buscar') return ctl('adn', '', 'buscar', '', 'Procurar novos anúncios');
+      const ct = contas()[ci], x = ct && ct.D && (ct.D.adn || []).find((y) => y.i === id);
+      if (op === 'ok') return confirma(`Criar no Shopee Ads o anúncio de "${x ? x.n : id}"${x ? ` (ROAS ${nf1(x.r)}, ${brl2(x.o)}/dia)` : ''}? Começa a gastar hoje.`, () => { if (x) x.s = 'criando'; render(); ctl('adn', id, 'ok', '', 'Criar anúncio'); });
+      if (x) x.s = 'recusada'; render(); return ctl('adn', id, 'nao', '', 'Recusar sugestão'); }
     if (el.dataset.ern != null) { SO_NL = el.dataset.ern === '1'; return render(); }
     if (el.dataset.er) { usarConta(+el.dataset.ci || 0); const i = el.dataset.er.indexOf(':'); const op = el.dataset.er.slice(0, i), id = el.dataset.er.slice(i + 1); marcaErro(+el.dataset.ci || 0, op, id); return ctl('er', id, op, '', op === 'lido' ? 'Erro lido' : 'Apagar erro'); }
     if (el.dataset.erg) { const op = el.dataset.erg; const rot = op === 'limpar' ? 'Limpar a lista de erros' : 'Marcar todos os erros como lidos'; return confirma(rot + '?', () => contas().forEach((ct, ci) => { if (((ct.D || {}).er || []).length) { usarConta(ci); marcaErro(ci, op); ctl('er', '', op, '', rot); } })); }
