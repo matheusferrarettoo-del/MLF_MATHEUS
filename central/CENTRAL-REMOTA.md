@@ -16,6 +16,10 @@ Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em te
 A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
 
 
+## Central 5.5: meta de anúncios
+
+No Início aparece o andamento da meta de anúncios de cada conta (extensão 6.7.0, campo `mta`: `c` conta, `n` nome, `l` loja, `a` meta, `at` ativos agora, `i` ativos no início, `cr` cópias criadas, `er` erros, `s` situação, `mo` motivo, `f` prazo, `h` criadas hoje, `mh` meta do dia, `no` observação): barra de progresso, ⏸ Pausar, ▶️ Retomar e ✖️ Cancelar (comando `ctl`/`mta`, `s` = `pausar`, `retomar` ou `cancelar`, `key` = conta). A meta é criada pelo chat do Gerente ("a Shopee tem que chegar a 2000 anúncios em 7 dias").
+
 ## Central 5.4: novos anúncios sugeridos (Shopee Ads)
 
 No Início, abaixo de "Precisa de você agora", aparecem os produtos que o Gerente sugere anunciar no Shopee Ads (extensão 6.6.0, campo `adn`: `i`, `n`, `it`, `v` veredito, `o` orçamento/dia, `r` meta de ROAS, `e` equilíbrio, `p` preço, `l` lucro/un, `q` vendas 30 dias, `s` situação, `m` motivo, `er` erro, `c` campanha):
