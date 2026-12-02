@@ -16,6 +16,17 @@ Na tela da devolução, o campo **🤖 Faça isso** recebe uma instrução em te
 A extensão (6.1.0 ou mais nova) entende a instrução, oferece pelo Duoke e continua conforme a resposta do cliente. O campo `fx` da devolução mostra o que o robô está fazendo.
 
 
+## Central 5.5: meta de anúncios
+
+No Início aparece o andamento da meta de anúncios de cada conta (extensão 6.7.0, campo `mta`: `c` conta, `n` nome, `l` loja, `a` meta, `at` ativos agora, `i` ativos no início, `cr` cópias criadas, `er` erros, `s` situação, `mo` motivo, `f` prazo, `h` criadas hoje, `mh` meta do dia, `no` observação): barra de progresso, ⏸ Pausar, ▶️ Retomar e ✖️ Cancelar (comando `ctl`/`mta`, `s` = `pausar`, `retomar` ou `cancelar`, `key` = conta). A meta é criada pelo chat do Gerente ("a Shopee tem que chegar a 2000 anúncios em 7 dias").
+
+## Central 5.4: novos anúncios sugeridos (Shopee Ads)
+
+No Início, abaixo de "Precisa de você agora", aparecem os produtos que o Gerente sugere anunciar no Shopee Ads (extensão 6.6.0, campo `adn`: `i`, `n`, `it`, `v` veredito, `o` orçamento/dia, `r` meta de ROAS, `e` equilíbrio, `p` preço, `l` lucro/un, `q` vendas 30 dias, `s` situação, `m` motivo, `er` erro, `c` campanha):
+
+- ✅ Criar anúncio (com confirmação) e ✖️ Recusar (não sugere de novo por 30 dias) — comando `ctl`/`adn` com `s` = `ok` ou `nao`;
+- sem sugestões pendentes: botão "Procurar agora" (`s` = `buscar`).
+
 ## Central 5.3: aba Erros
 
 Os erros dos robôs (vídeos, envios, pausas, bloqueios) não vão mais para o chat do Telegram; ficam na aba **Erros** (extensão 6.5.0, campo `er`: `i`, `at`, `ua`, `t`, `m`, `c`, `n` repetições, `l` lido):
