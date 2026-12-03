@@ -2285,7 +2285,7 @@ async function seedIfEmpty(){
     // Firestore batches max 500 writes; SKUs are 425, so a second batch is safe.
     const batch2=writeBatch(db);
     for(const s of SEED.skus){
-      batch2.set(doc(skusRef,docId(s.sku)), s);
+      batch2.set(doc(skusRef,skuDocId(s.sku)), s);
     }
     await batch2.commit();
     toast("Planilha importada para o Firebase.");
@@ -2293,6 +2293,11 @@ async function seedIfEmpty(){
 }
 
 function docId(v){return String(v).toUpperCase().replace(/[^A-Z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120)||"SEM-ID"}
+
+// SKU dependente usa ID próprio e reversível: preserva pontuação, espaços e acentos.
+// encodeURIComponent também impede que "/" seja interpretado como caminho no Firestore.
+function skuDocId(v){const sku=String(v??"").trim().toUpperCase();return encodeURIComponent(sku).slice(0,120)||"SEM-ID"}
+function findSkuConflict(list,name){const key=String(name??"").trim().toUpperCase();return (Array.isArray(list)?list:[]).find(x=>String(x?.sku??"").trim().toUpperCase()===key)||null;}
 
 // O ID do documento é derivado do nome (ex.: "CX.LISA" e "CX-LISA" geram o mesmo ID "CX-LISA").
 // Antes de CRIAR um registro novo, verificamos se o nome ou o ID já pertencem a outro registro,
@@ -4363,7 +4368,7 @@ async function importBulkSkus(file){
       const existing=skus.find(x=>String(x.sku||"").trim().toUpperCase()===key);
       if(existing){errors.push(`Linha ${line}: SKU já cadastrado (${sku}).`);return;}
       // Proteção contra IDs iguais (ex.: "CX.LISA" x "CX-LISA"), no banco e dentro da própria planilha.
-      {const conflito=findDocIdConflict(skus,"sku",sku)||findDocIdConflict(updates.map(u=>({id:u.id,sku:u.updated.sku})),"sku",sku);
+      {const conflito=findSkuConflict(skus,sku)||findSkuConflict(updates.map(u=>({id:u.id,sku:u.updated.sku})),sku);
        if(conflito){errors.push(`Linha ${line}: ${docIdConflictMessage("SKU dependente",sku,conflito,"sku")}`);return;}}
 
       const names=resolved.map(m=>m.skuMestre);
@@ -4396,7 +4401,7 @@ async function importBulkSkus(file){
         embalagemDescricao:bundle.embalagemIds?.map(id=>getEmbalagemForMaster({embalagemId:id})?.descricao).filter(Boolean).join(" + ")||"",
         entradaTotal:p.entradaAjustada+custoMdf+custoEmbalagem
       };
-      updates.push({id:docId(sku),updated});
+      updates.push({id:skuDocId(sku),updated});
     });
 
     if(!updates.length){
@@ -4452,14 +4457,14 @@ document.getElementById("newSku").onclick=()=>{
     if(!skuMestres.length){toast("Selecione pelo menos um SKU Mestre.");return;}
     if(skus.some(s=>String(s.sku).toUpperCase()===sku.toUpperCase())){toast("Esse SKU dependente já está cadastrado.");return;}
     // Proteção: "CX.LISA" e "CX-LISA" geram o mesmo ID; o novo não pode sobrescrever o existente.
-    const conflitoSku=findDocIdConflict(skus,"sku",sku);
+    const conflitoSku=findSkuConflict(skus,sku);
     if(conflitoSku){alert(docIdConflictMessage("SKU dependente",sku,conflitoSku,"sku"));return;}
     const bundle=combinedMasterForSku({skuMestres});
     const pricing=getDependentPricingBase({skuMestres,unidades}),entradaPrecoTotal=pricing.entradaPrecoTotal,entradaMestres=pricing.entradaMestres;
     const p=calcPrices(entradaPrecoTotal,cor,aplicaRegraPretoSomenteMdf(skuMestres.map(n=>masters.find(m=>String(m.skuMestre)===String(n))))),primary=skuMestres[0],mestre=masters.find(m=>m.skuMestre===primary),mdfMateriais=bundle?.mdfMateriais||[],custoMdf=Number(bundle?.custoMdf)||0,custoEmbalagem=Number(bundle?.embalagemCost)||0;
     const ownerUid=String(currentUser?.uid||activeWorkspaceUid||"").trim();
     const updated={sku,skuMestre:primary,skuMestres,unidades,cor,atributos:collectSkuAttributes(e.target,"dependent",{}),ownerUid,criadoPorUid:ownerUid,criadoPorEmail:String(currentUser?.email||"").toLowerCase(),entradaUnitario:entradaMestres,entradaPrecoTotal,tempoProducaoMin:Number(bundle?.tempoProducaoMin)||0,...p,mdfMateriais,mdfId:mestre?.mdfId||"",mdfDescricao:mdfMateriais.map(x=>x.mdfDescricao).filter(Boolean).join(" + ")||mestre?.mdfDescricao||"",mdfEspessura:mestre?.mdfEspessura||"",mdfLarguraCm:mestre?.mdfLarguraCm||0,mdfComprimentoCm:mestre?.mdfComprimentoCm||0,mdfQuantidade:mestre?.mdfQuantidade||1,custoMdf,custoEmbalagem,embalagemId:bundle?.embalagemIds?.[0]||"",embalagemDescricao:bundle?.embalagemIds?.map(id=>getEmbalagemForMaster({embalagemId:id})?.descricao).filter(Boolean).join(" + ")||"",entradaTotal:p.entradaAjustada+custoMdf+custoEmbalagem};
-    const id=docId(sku);
+    const id=skuDocId(sku);
     try{if(!firebaseOnline||!skusRef)throw new Error("Firebase não conectado");
       const conflitoRemotoSku=await remoteDocData(skusRef,id);
       if(conflitoRemotoSku&&!conflitoRemotoSku.excluido){alert(docIdConflictMessage("SKU dependente",sku,conflitoRemotoSku,"sku")+" Atualize a página para ver os dados mais recentes.");return;}
