@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -794,32 +794,67 @@
   let SO_URG = false, FU = 0, FT = '', FM = '';
   const cardPc = (x, multi) => `<button class="item pc u${x.u}${x.venc ? ' venc' : ''}" ${x.fn ? reg(x.fn, x.ci) : 'data-info="1"'}><i class="d dotu${x.u}"></i><span class="tit">${esc(x.tit)}</span><span class="val">${esc(x.dir || '')}</span><span class="ch">${x.fn ? IC.chev : ''}</span>
     <span class="sub">${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</span>${x.msg ? `<span class="mot">${IC.doc}<span>${esc(x.msg)}</span></span>` : ''}</button>`;
+  // Central 5.7: subabas coloridas + tipos (2ª fileira) + cartão-resumo + linhas com "Analisar" + busca
+  const EMO = { rec: '⚖️', dev: '↩️', atd: '💬', ava: '⭐', pre: '💰', cam: '📣', pl: '🧭', ped: '📦', sis: '🩺', av: '🔔' };
+  const GRUPOS = [
+    { k: 'cli', nome: 'Atendimento Cliente', emo: '🎧', cor: 'azul', desc: 'Devoluções, reembolsos, reclamações e atendimentos dos seus clientes.', tps: ['rec', 'dev', 'atd', 'ava'] },
+    { k: 'pl', nome: 'Plano do Gerente', emo: '📋', cor: 'lilas', desc: 'Tarefas e estratégias que o Gerente sugeriu para você aprovar.', tps: ['pl'] },
+    { k: 'sis', nome: 'Sistema', emo: '🖥️', cor: 'menta', desc: 'Paradas, vídeos com erro e avisos do sistema.', tps: ['sis', 'av'] },
+    { k: 'cam', nome: 'Campanhas e Anúncios', emo: '📣', cor: 'pessego', desc: 'Ads, data forte, lotes, títulos e ajustes de preço.', tps: ['cam', 'pre'] },
+    { k: 'ped', nome: 'Pedidos e Etiquetas', emo: '📦', cor: 'rosa', desc: 'Pedidos esperando envio e etiquetas por imprimir.', tps: ['ped'] },
+  ];
+  const grupoDe = (tp) => (GRUPOS.find((g) => g.tps.includes(tp)) || GRUPOS[2]).k; // tipo novo/desconhecido → Sistema
+  const URGN = ['Urgente', 'Para ação', 'Pode esperar'];
+  const semTag = (t) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  let SUB = '', TOP = '', BUSCA = '';
+  const linhaPc = (x, multi) => `<button class="pitem u${x.u}${x.venc ? ' venc' : ''}" ${x.fn ? reg(x.fn, x.ci) : 'data-info="1"'}>
+    <span class="pic t-${x.tp}">${EMO[x.tp] || '📌'}</span>
+    <span class="pbody"><b>${esc(x.tit)}</b><small>${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</small>${x.msg ? `<span class="pmot">${esc(x.msg)}</span>` : ''}</span>
+    <span class="pside"><span class="pill u${x.venc ? 0 : x.u}">${x.venc ? 'Vencido' : URGN[x.u] || ''}</span>${x.dir ? (/R\$|^\d+[.,]?\d*\s*pts$/.test(String(x.dir)) ? `<span class="pval">${esc(x.dir)}</span>` : `<span class="pwhen">${esc(x.dir)}</span>`) : ''}</span>
+    ${x.fn ? '<span class="pgo">Analisar <i>›</i></span>' : ''}</button>`;
   function resolver() {
     const todos = fila();
     if (SO_URG && !FU) FU = 1;
-    const porU = (u) => todos.filter((x) => x.u === u).length;
-    const f = todos.filter((x) => (!FU || x.u === FU - 1) && (!FT || x.tp === FT) && (!FM || x.mk === FM));
+    const filtra = (l) => l.filter((x) => (!FU || x.u === FU - 1) && (!FM || x.mk === FM));
     const pend = pendG().filter((p) => contas().some((c) => c.id === p.c)); // só as desta conta do MLF Sistema
     const multi = contas().length > 1;
-    let h = `<div class="pg"><h1>Resolver</h1><p>Pendências que precisam da sua atenção.</p></div>`;
-    h += `<div class="chips"><button class="chip ${FU === 0 ? 'on' : ''}" data-fu="0">Tudo (${todos.length})</button><button class="chip ${FU === 1 ? 'on' : ''}" data-fu="1"><i class="d dotu0"></i>Urgentes (${porU(0)})</button><button class="chip ${FU === 2 ? 'on' : ''}" data-fu="2"><i class="d dotu1"></i>Para ação (${porU(1)})</button><button class="chip ${FU === 3 ? 'on' : ''}" data-fu="3"><i class="d dotu2"></i>Pode esperar (${porU(2)})</button></div>`;
-    const tps = Object.keys(TOPICOS).filter((k) => k === FT || todos.some((x) => x.tp === k));
-    h += `<div class="filtros"><select id="fTop" aria-label="Tópico"><option value="">Todos os tópicos</option>${tps.map((k) => `<option value="${k}" ${FT === k ? 'selected' : ''}>${esc(TOPICOS[k][1])} (${todos.filter((x) => x.tp === k).length})</option>`).join('')}</select><select id="fMk" aria-label="Marketplace"><option value="">Todos os canais</option><option value="sp" ${FM === 'sp' ? 'selected' : ''}>Shopee</option><option value="ml" ${FM === 'ml' ? 'selected' : ''}>Mercado Livre</option></select></div>`;
-    if (pend.length) h += `<div class="card" style="border-color:rgba(59,130,246,.5)"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
-    const grupos = Object.keys(TOPICOS).map((k) => ({ k, l: f.filter((x) => x.tp === k) })).filter((g) => g.l.length)
-      .sort((a, b) => Math.min(...a.l.map((x) => x.u)) - Math.min(...b.l.map((x) => x.u)) || b.l.length - a.l.length);
-    for (const g of grupos) {
-      const [ic, nome, sub] = TOPICOS[g.k];
-      const u = Math.min(...g.l.map((x) => x.u));
-      const urg = g.l.filter((x) => x.u === 0).length;
-      const aberto = ABERTO.has(g.k) || (!ABERTO.has('-' + g.k) && (u === 0 || g.l.length <= 3 || grupos.length === 1 || !!FT));
-      h += `<div class="topico ${aberto ? 'on' : ''}"><button class="tophead" data-top="${g.k}"><span class="ti">${ic}</span><span class="tt"><b>${esc(nome)}</b><small>${esc(sub)}</small></span>${urg ? `<span class="tag r">${urg} urgente${urg > 1 ? 's' : ''}</span>` : ''}<span class="tn">${g.l.length}</span><span class="tc">${aberto ? '▾' : '▸'}</span></button>`;
-      if (aberto) h += `<div class="topbody">${g.l.map((x) => cardPc(x, multi)).join('')}</div>`;
-      h += '</div>';
+    const doGrupo = (g) => todos.filter((x) => grupoDe(x.tp) === g.k);
+    if (FT) { SUB = grupoDe(FT); TOP = FT; }
+    if (!SUB || !GRUPOS.some((g) => g.k === SUB)) SUB = (GRUPOS.find((g) => doGrupo(g).some((x) => x.u === 0)) || GRUPOS.find((g) => doGrupo(g).length) || GRUPOS[0]).k;
+    const G = GRUPOS.find((g) => g.k === SUB);
+    // cabeçalho da página
+    let h = `<div class="hero"><span class="heroic">📋</span><div><h1>Resolver</h1><p>Central de pendências e ações. Veja o que precisa da sua atenção e resolva de forma rápida e simples.</p></div><span class="heroart" aria-hidden="true"><i>📋</i><b>✨</b></span></div>`;
+    h += `<label class="busca m"><span>🔍</span><input id="buscaM" type="search" placeholder="Buscar pendências, pedidos, clientes…" value="${esc(BUSCA)}" autocomplete="off"></label>`;
+    if (pend.length) h += `<div class="card info"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
+    // busca: resultados de todas as subabas
+    if (BUSCA.trim()) {
+      const q = BUSCA.trim().toLowerCase();
+      const r = todos.filter((x) => [x.tit, semTag(x.sub), x.msg, x.dir, x.nome].join(' ').toLowerCase().includes(q));
+      h += `<section class="painel"><div class="painelhead"><h2>🔍 Resultados para “${esc(BUSCA.trim())}”</h2><button class="limpar" data-busca-limpa="1">Limpar busca ✕</button></div>${r.length ? r.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🤔</span><b>Nada encontrado.</b><small>Tente outra palavra (nome do cliente, número do pedido…).</small></div>`}</section>`;
+      $('vResolver').innerHTML = h; return;
     }
-    if (!f.length) h += vazio(FU === 1 ? '✅ Nada urgente agora.' : todos.length ? 'Nada com esses filtros.' : '✅ Nada esperando você agora.');
-    h += sec('Atendente') + it(reg(() => lista('hist'), CX), 'Histórico de respostas', '', 'corrigir e ensinar o robô', '');
+    // subabas coloridas
+    h += `<div class="subtabs" role="tablist">${GRUPOS.map((g) => { const l = doGrupo(g); return `<button role="tab" aria-selected="${g.k === SUB}" class="subtab c-${g.cor} ${g.k === SUB ? 'on' : ''}" data-sub="${g.k}"><span class="semo">${g.emo}${l.length ? `<b>${l.length > 99 ? '99+' : l.length}</b>` : ''}</span><span class="snome">${esc(g.nome)}</span></button>`; }).join('')}</div>`;
+    // tipos da subaba (2ª fileira)
+    const base = doGrupo(G);
+    const tps = G.tps.concat(G.k === 'sis' ? [...new Set(base.map((x) => x.tp).filter((t) => !TOPICOS[t]))] : []).filter((k) => base.some((x) => x.tp === k));
+    if (TOP && TOP !== '*' && !tps.includes(TOP)) TOP = '';
+    if (!TOP) TOP = tps.length > 1 ? (tps.slice().sort((a, b) => base.filter((x) => x.tp === b && x.u === 0).length - base.filter((x) => x.tp === a && x.u === 0).length)[0]) : '*';
+    if (tps.length > 1) h += `<div class="tipos">${tps.map((k) => `<button class="tipo ${TOP === k ? 'on' : ''}" data-tipo="${k}"><span>${EMO[k] || '📌'}</span>${esc((TOPICOS[k] || [, 'Outros'])[1])}<b>${base.filter((x) => x.tp === k).length}</b></button>`).join('')}<button class="tipo ${TOP === '*' ? 'on' : ''}" data-tipo="*"><span>🗂️</span>Tudo<b>${base.length}</b></button></div>`;
+    // cartão-resumo da subaba
+    const urg = base.filter((x) => x.u === 0).length;
+    h += `<section class="resumoSub c-${G.cor}"><div class="rsTop"><span class="rsav">${G.emo}</span><div><h2>${esc(G.nome)}</h2><p>${esc(G.desc)}</p></div></div><div class="rsStats">${tps.slice(0, 3).map((k) => `<button class="stat t-${k} ${TOP === k ? 'on' : ''}" data-tipo="${k}"><span>${EMO[k] || '📌'}</span><b>${base.filter((x) => x.tp === k).length}</b><small>${esc((TOPICOS[k] || [, 'Outros'])[1])}</small></button>`).join('')}<button class="stat tot ${TOP === '*' ? 'on' : ''}" data-tipo="*"><span>✅</span><b>${base.length}</b><small>Total na aba${urg ? ` · <em>${urg} urgente${urg > 1 ? 's' : ''}</em>` : ''}</small></button></div></section>`;
+    // filtros compactos
+    const lista0 = TOP === '*' ? base : base.filter((x) => x.tp === TOP), porU = (u) => lista0.filter((x) => x.u === u).length;
+    h += `<div class="chips mini2"><button class="chip ${FU === 0 ? 'on' : ''}" data-fu="0">Todas (${lista0.length})</button><button class="chip ${FU === 1 ? 'on' : ''}" data-fu="1"><i class="d dotu0"></i>Urgentes (${porU(0)})</button><button class="chip ${FU === 2 ? 'on' : ''}" data-fu="2"><i class="d dotu1"></i>Para ação (${porU(1)})</button><button class="chip ${FU === 3 ? 'on' : ''}" data-fu="3"><i class="d dotu2"></i>Pode esperar (${porU(2)})</button><span class="chipsep"></span><button class="chip ${FM === '' ? 'on' : ''}" data-fm="">Todos os canais</button><button class="chip ${FM === 'sp' ? 'on' : ''}" data-fm="sp">🟠 Shopee</button><button class="chip ${FM === 'ml' ? 'on' : ''}" data-fm="ml">🟡 Mercado Livre</button></div>`;
+    // itens
+    const f = filtra(lista0);
+    h += `<section class="painel">${f.length ? f.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🎉</span><b>${lista0.length ? 'Nada com esses filtros.' : 'Tudo em dia aqui!'}</b><small>${lista0.length ? 'Mude o filtro de urgência ou de canal.' : 'Nenhuma pendência de ' + esc(G.nome.toLowerCase()) + '.'}</small></div>`}</section>`;
+    if (G.k === 'cli') h += `<div class="menu" style="margin-top:12px"><button class="mrow" ${reg(() => lista('hist'), CX)}><span class="mi">📝</span><span><b>Histórico de respostas do atendente</b><small>corrigir e ensinar o robô</small></span><i>${IC.chev}</i></button></div>`;
+    FT = '';
     $('vResolver').innerHTML = h;
+    const bar = $('vResolver').querySelector('.subtabs'), on = bar && bar.querySelector('.subtab.on');
+    if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
   }
 
   // ---------- Lojas ----------
@@ -907,7 +942,7 @@
     h += sec('SAÚDE TÉCNICA') + `<div class="card">${(sd.it || []).length ? sd.it.map((x) => `<p>${x.n === 2 ? '🔴' : '🟡'} ${esc(x.t)}</p>`).join('') : '<p>🟢 Nada parado.</p>'}<div class="kv"><span>Extensão</span><b>${esc(ct.ver || d.ver || '—')}</b></div><div class="kv"><span>Último resumo enviado</span><b>${ha(ct.at)}</b></div></div>`
       + it(reg(() => lista('med'), CX), 'Médico do sistema', '', 'consertos e paradas', '') + it(reg(() => resumoDia(), CX), 'Resumo diário da operação', '', 'vendas, atendimento, Ads e robôs', '');
     // últimas ações
-    if ((d.res || []).length) h += sec('ÚLTIMAS AÇÕES PELA CENTRAL') + d.res.slice(0, 8).map((x) => `<div class="card"><p>${x.ok ? '✅' : '⚠️'} <b>${esc(x.t || 'Ação')}</b> · ${esc(quando(x.at))}</p><p style="color:#a7bdce">${esc(x.msg)}</p></div>`).join('');
+    if ((d.res || []).length) h += sec('ÚLTIMAS AÇÕES PELA CENTRAL') + d.res.slice(0, 8).map((x) => `<div class="card"><p>${x.ok ? '✅' : '⚠️'} <b>${esc(x.t || 'Ação')}</b> · ${esc(quando(x.at))}</p><p style="color:var(--muted)">${esc(x.msg)}</p></div>`).join('');
     $('vControle').innerHTML = h;
   }
 
@@ -1020,7 +1055,7 @@
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.5'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.7 Online'}`; }
   }
   function render() {
     REG = [];
@@ -1038,8 +1073,13 @@
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
     if (el.dataset.fu != null) { FU = +el.dataset.fu || 0; SO_URG = FU === 1; return render(); }
+    if (el.dataset.sub) { haptic(); SUB = el.dataset.sub; TOP = ''; FU = 0; SO_URG = false; return render(); }
+    if (el.dataset.tipo) { haptic(); TOP = el.dataset.tipo; FU = 0; SO_URG = false; return render(); }
+    if (el.dataset.buscaLimpa) { BUSCA = ''; ['busca', 'buscaM'].forEach((i) => { const x = document.getElementById(i); if (x) x.value = ''; }); return render(); }
+    if (el.dataset.fm != null) { FM = el.dataset.fm; return render(); }
+    if (el.dataset.tema != null) { haptic(); return trocaTema(); }
     if (el.dataset.fx != null) { const ta = $('fFaca'); if (ta) { ta.value = el.dataset.fx; ta.focus(); } return; }
-    if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; mostra('vResolver'); return render(); }
+    if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; ABERTO.delete('-' + FT); ABERTO.add(FT); mostra('vResolver'); return render(); }
     if (el.dataset.qa) {
       const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
@@ -1105,14 +1145,32 @@
     if (el.dataset.a && atual) { haptic(); return atual.tipo === 'caso' ? acaoCaso(el.dataset.a) : atual.tipo === 'vid' ? acaoVid(el.dataset.a) : atual.tipo === 'dev' ? acaoDev(el.dataset.a) : acaoX(el.dataset.a); }
   });
 
+  // busca (topo e no Resolver): mostra o resultado de todas as subabas
+  let buscaT = null;
+  document.addEventListener('input', (e) => {
+    const id = e.target && e.target.id; if (id !== 'busca' && id !== 'buscaM') return;
+    BUSCA = e.target.value; const outro = document.getElementById(id === 'busca' ? 'buscaM' : 'busca'); if (outro) outro.value = BUSCA;
+    clearTimeout(buscaT); buscaT = setTimeout(() => { if (ABA !== 'vResolver') mostra('vResolver'); render(); const x = document.getElementById(id); if (x && document.activeElement !== x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 220);
+  });
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { const x = document.getElementById('busca'); if (x && x.offsetParent) { e.preventDefault(); x.focus(); } } });
   document.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'fTop') { FT = e.target.value; return render(); }
     if (e.target && e.target.id === 'fMk') { FM = e.target.value; return render(); }
   });
 
+  // Central 5.6: tema claro (padrão, como no modelo) ou escuro — escolha guardada neste celular
+  function aplicaTema() {
+    let t = 'claro'; try { t = localStorage.getItem('mlfTema') || 'claro'; } catch (e) { /* sem armazenamento */ }
+    const claro = t !== 'escuro';
+    document.documentElement.classList.toggle('light', claro);
+    const bt = document.getElementById('temaBt'); if (bt) { bt.innerHTML = claro ? '☾' : '☀'; bt.setAttribute('aria-label', claro ? 'Usar tema escuro' : 'Usar tema claro'); }
+    try { if (tg) { tg.setHeaderColor(claro ? '#ffffff' : '#0b1c2d'); tg.setBackgroundColor(claro ? '#f3f6fb' : '#071522'); } } catch (e) { /* opcional */ }
+  }
+  function trocaTema() { let t = 'claro'; try { t = localStorage.getItem('mlfTema') || 'claro'; localStorage.setItem('mlfTema', t === 'escuro' ? 'claro' : 'escuro'); } catch (e) { /* idem */ } aplicaTema(); }
+  aplicaTema();
   if (tg) {
     tg.ready(); tg.expand();
-    try { tg.setHeaderColor('#0b1c2d'); tg.setBackgroundColor('#071522'); } catch (e) { /* opcional */ }
+    aplicaTema();
     if (tg.MainButton) tg.MainButton.hide();
     if (tg.BackButton) tg.BackButton.onClick(voltar);
   }
