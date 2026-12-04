@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1c2d">
+<meta name="theme-color" content="#ffffff">
 <title>MLF BRASIL · Central Remota</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -166,10 +166,151 @@ details.login .lgbody{padding:0 14px 14px}details.login .lgbody h3{display:none}
 .mrow .mi{width:38px;height:38px;border-radius:10px;background:var(--sec);display:grid;place-items:center;font-size:19px;color:#93c5fd;flex:none}
 .mrow span:nth-child(2){flex:1;min-width:0}.mrow b{display:block;font-size:13.5px}.mrow small{display:block;color:var(--muted);font-size:11.5px}.mrow>i{font-style:normal;color:var(--muted);font-size:16px}
 .pc-host{font-size:11px;color:var(--muted);margin:14px 2px 6px;display:flex;align-items:center;gap:6px}
+
+/* ===== Central 5.7 — visual novo: fundo branco/azul-claro, azul vivo, cores por subaba, ícones ilustrados ===== */
+.emo,.semo,.pic,.rsav,.heroic,.stat span,.tipo span,#tabbar i.e{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-style:normal}
+/* topo */
+.busca{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--card);border-radius:14px;padding:0 12px;height:42px;color:var(--muted)}
+.busca input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;font-size:13.5px;outline:0}
+.busca kbd{font:600 11px Sora,sans-serif;border:1px solid var(--line2);border-radius:7px;padding:2px 7px;color:var(--muted);background:var(--bg2)}
+header .busca{flex:0 1 420px;margin:0 auto}
+.busca.m{display:none;margin:0 0 12px}
+@media(max-width:699px){header .busca{display:none}.busca.m{display:flex}}
+.live{border-radius:999px;padding:6px 11px;background:rgba(34,197,94,.12);color:#15803d;font-weight:600;border:1px solid rgba(34,197,94,.25)}
+.live.off{background:rgba(245,158,11,.12);color:#b45309;border-color:rgba(245,158,11,.3)}
+/* navegação com ícones ilustrados */
+#tabbar i.e{font-size:22px;line-height:1;filter:saturate(1.05)}
+#tabbar button{font-size:11px}
+@media(min-width:900px){
+  #tabbar{width:200px;padding:16px 12px;background:linear-gradient(180deg,#1d4ed8 0%,#1e40af 55%,#172554 100%);border-right:0;gap:4px}
+  .app{margin-left:200px}
+  #tabbar button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:14px;font-weight:600;color:rgba(255,255,255,.88);border-radius:14px}
+  #tabbar button.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  #tabbar button i.e{font-size:24px}
+  #resN,#erN{position:static;margin-left:auto;font-size:10.5px;padding:2px 7px}
+  header .brand{visibility:hidden}
+}
+#tabbar .navbrand{display:none}
+@media(min-width:900px){#tabbar .navbrand{display:flex}}
+#tabbar .navbrand{align-items:center;gap:10px;color:#fff;padding:4px 6px 18px}
+#tabbar .navbrand .logo{background:#fff;color:#1d4ed8;box-shadow:none}
+#tabbar .navbrand strong{display:block;font-size:14px}#tabbar .navbrand small{display:block;font-size:9.5px;letter-spacing:.14em;opacity:.8}
+/* cabeçalho da página */
+.hero{position:relative;display:flex;align-items:center;gap:14px;margin:8px 2px 16px;padding-right:110px;min-height:76px}
+.heroic{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:30px;background:linear-gradient(145deg,#dbeafe,#bfdbfe);box-shadow:0 6px 16px rgba(37,99,235,.18);flex:none}
+.hero h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em}.hero p{margin:3px 0 0;color:var(--muted);font-size:13px;max-width:520px}
+.heroart{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(59,130,246,.18),rgba(59,130,246,0) 70%);display:grid;place-items:center}
+.heroart i{font-style:normal;font-size:58px;transform:rotate(-12deg);font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;filter:drop-shadow(0 8px 10px rgba(29,78,216,.25))}
+.heroart b{position:absolute;right:4px;top:6px;font-size:20px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+@media(max-width:520px){.hero{padding-right:0}.heroart{display:none}.hero h1{font-size:24px}.heroic{width:50px;height:50px;font-size:26px}.hero p{font-size:12px}}
+/* cores das subabas (suaves) */
+.c-azul{--t1:#eff6ff;--t2:#dbeafe;--tc:#1d4ed8;--ts:#2563eb}
+.c-lilas{--t1:#f5f3ff;--t2:#ede9fe;--tc:#6d28d9;--ts:#7c3aed}
+.c-menta{--t1:#ecfdf5;--t2:#d1fae5;--tc:#047857;--ts:#059669}
+.c-pessego{--t1:#fff7ed;--t2:#ffedd5;--tc:#c2410c;--ts:#ea580c}
+.c-rosa{--t1:#fdf2f8;--t2:#fce7f3;--tc:#be185d;--ts:#db2777}
+.subtabs{display:grid;grid-template-columns:repeat(5,minmax(138px,1fr));gap:10px;overflow-x:auto;margin:0 0 12px;padding:2px 2px 8px;scrollbar-width:none;scroll-snap-type:x proximity}.subtabs::-webkit-scrollbar{display:none}
+.subtab{position:relative;scroll-snap-align:start;display:flex;align-items:center;gap:10px;border:1px solid transparent;background:var(--t1);color:var(--tc);border-radius:16px;padding:12px;font-size:13px;font-weight:700;text-align:left;line-height:1.2;transition:.15s;min-height:64px}
+.subtab .semo{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:22px;flex:none;box-shadow:0 2px 6px rgba(15,40,70,.08)}
+.subtab .snome{flex:1;min-width:0;overflow-wrap:anywhere;hyphens:auto}.subtab .semo{position:relative}.subtab b{position:absolute;top:-7px;right:-9px;font-family:Sora,sans-serif;border:2px solid #fff;min-width:22px;height:22px;border-radius:11px;background:#ef4444;color:#fff;font-size:11px;display:grid;place-items:center;padding:0 7px}
+.subtab:hover{border-color:var(--t2)}
+.subtab.on{background:linear-gradient(145deg,var(--ts),var(--tc));color:#fff;box-shadow:0 10px 22px -8px var(--ts)}
+.subtab.on b{background:#ef4444;color:#fff;border-color:#fff}
+.subtab.on:after{content:"";position:absolute;left:28px;bottom:-7px;border:7px solid transparent;border-top-color:var(--tc);border-bottom:0}
+@media(max-width:899px){.subtabs{display:flex}.subtab{flex:none;width:168px}}
+/* tipos (2ª fileira) */
+.tipos{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px;scrollbar-width:none}.tipos::-webkit-scrollbar{display:none}
+.tipo{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--card);color:var(--text);border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 1px 2px rgba(15,40,70,.05)}
+.tipo span{font-size:17px}.tipo b{min-width:22px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font-size:10.5px;display:grid;place-items:center;padding:0 6px}
+.tipo.on{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 8px 18px -8px var(--blue)}.tipo.on b{background:#fff;color:#ef4444}
+/* cartão-resumo */
+.resumoSub{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:16px;margin:0 0 12px;box-shadow:0 4px 14px rgba(15,40,70,.06)}
+.rsTop{display:flex;align-items:center;gap:12px;flex:1 1 280px;min-width:0}
+.rsav{width:60px;height:60px;border-radius:18px;background:var(--t2);display:grid;place-items:center;font-size:32px;flex:none}
+.rsTop h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}.rsTop p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.rsStats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{display:grid;grid-template-columns:auto auto;grid-template-areas:"i n" "i s";column-gap:9px;align-items:center;text-align:left;border:1px solid transparent;border-radius:14px;padding:10px 12px;min-width:118px;background:#eff6ff;color:var(--text)}
+.stat span{grid-area:i;font-size:24px}.stat b{grid-area:n;font-size:22px;font-weight:800;line-height:1}.stat small{grid-area:s;font-size:11px;color:var(--muted);line-height:1.2}.stat small em{font-style:normal;color:#dc2626;font-weight:700}
+.stat.t-dev,.stat.t-rec{background:#fef2f2}.stat.t-atd{background:#eff6ff}.stat.t-ava{background:#fefce8}.stat.t-pre{background:#fff7ed}.stat.t-cam{background:#fff7ed}.stat.t-pl{background:#f5f3ff}.stat.t-sis{background:#ecfdf5}.stat.t-av{background:#f1f5f9}.stat.t-ped{background:#fdf2f8}
+.stat.tot{background:#f0fdf4}
+.stat.on{border-color:var(--blue);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+@media(max-width:520px){.rsStats{width:100%}.stat{flex:1 1 calc(50% - 4px);min-width:0}.rsTop h2{font-size:18px}.rsav{width:50px;height:50px;font-size:26px}}
+/* filtros */
+.chips.mini2 .chip{padding:7px 11px;font-size:12px}.chipsep{flex:none;width:1px;background:var(--line2);margin:4px 2px}
+/* linhas de pendência */
+.painel{display:grid;gap:10px;margin-bottom:10px}
+.painelhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 2px}.painelhead h2{margin:0;font-size:16px;font-weight:700}
+.limpar{border:1px solid var(--line2);background:var(--card);color:var(--blue2);border-radius:10px;padding:7px 11px;font-size:12px;font-weight:600}
+.pitem{width:100%;display:flex;align-items:center;gap:14px;border:1px solid var(--line);border-left:4px solid transparent;border-radius:16px;background:var(--card);color:var(--text);text-align:left;padding:14px;box-shadow:0 2px 10px rgba(15,40,70,.05);transition:.15s}
+.pitem:hover{box-shadow:0 6px 18px rgba(15,40,70,.09)}
+.pitem.u0{border-left-color:#ef4444}.pitem.u1{border-left-color:#f59e0b}.pitem.u2{border-left-color:#cbd5e1}
+.pitem.venc{background:linear-gradient(90deg,#fff1f2,var(--card) 60%)}
+.pic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;flex:none;background:#eff6ff}
+.pic.t-dev,.pic.t-rec{background:#fef2f2}.pic.t-ava{background:#fefce8}.pic.t-pre,.pic.t-cam{background:#fff7ed}.pic.t-pl{background:#f5f3ff}.pic.t-sis{background:#ecfdf5}.pic.t-ped{background:#fdf2f8}.pic.t-av{background:#f1f5f9}
+.pbody{flex:1;min-width:0}.pbody b{display:block;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbody small{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--muted);margin-top:2px}
+.pmot{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;color:#475569;margin-top:4px}
+.pside{display:flex;align-items:center;gap:12px;flex:none}
+.pill{border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.u0{background:#fde2e4;color:#be123c}.pill.u1{background:#fef3c7;color:#92400e}.pill.u2{background:#e2e8f0;color:#475569}
+.pwhen{font-size:12.5px;color:var(--muted);white-space:nowrap}.pval{font-size:14px;font-weight:800;white-space:nowrap}.pwhen:before{content:"🕒 ";font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.pgo{flex:none;display:inline-flex;align-items:center;gap:8px;background:linear-gradient(145deg,#3b82f6,#1d4ed8);color:#fff;border-radius:12px;padding:12px 18px;font-size:14px;font-weight:700;box-shadow:0 8px 18px -8px #2563eb;min-height:46px}
+.pgo i{font-style:normal;font-size:18px;line-height:1}
+@media(max-width:699px){
+  .pitem{flex-wrap:wrap;gap:10px 12px;padding:13px}
+  .pbody{flex:1 1 calc(100% - 62px)}
+  .pbody b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .pside{order:3;flex:1 1 auto;gap:8px;padding-left:58px;flex-wrap:wrap}
+  .pgo{order:4;padding:10px 14px;font-size:13.5px;min-height:42px}
+  .pic{width:46px;height:46px}
+}
+.ok-vazio{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:30px 12px;color:var(--muted);border:1px dashed var(--line2);border-radius:18px;background:var(--card)}.ok-vazio span{font-size:34px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}.ok-vazio b{color:var(--text);font-size:15px}.ok-vazio small{font-size:12.5px}
+.card.info{border-color:rgba(59,130,246,.5)}
+.tema{border:1px solid var(--line2);background:var(--card);color:var(--text);width:40px;height:40px;border-radius:12px;font-size:16px;display:grid;place-items:center;flex:none}
+/* botões maiores */
+.btn{min-height:48px;font-size:14px;border-radius:14px;padding:13px 14px}
+.qa .btn{min-height:46px;font-size:13px}
+.mrow .mi{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+
+/* topo no celular: só o essencial */
+@media(max-width:699px){header{gap:8px}.brand small{display:none}.brand strong{font-size:13px;white-space:nowrap}.live{font-size:0;padding:6px;gap:0;border:0;background:none}.live i{margin:0}.tema{width:36px;height:36px}.avatar{width:34px;height:34px}}
+/* ===== tema claro (padrão): branco com azul-claro ===== */
+html.light{color-scheme:light;--bg:#f4f8ff;--bg2:#f8fbff;--card:#ffffff;--card2:#ffffff;--sec:#1e40af;--line:rgba(30,64,175,.08);--line2:rgba(30,64,175,.16);--text:#0f1f3d;--muted:#5b6b85;--blue:#2563eb;--blue2:#1d4ed8}
+html.light body{background:linear-gradient(180deg,#ffffff 0,#eef5ff 320px,#f4f8ff 100%)}
+html.light header{background:rgba(255,255,255,.92);border-bottom-color:var(--line)}
+html.light #tabbar{background:rgba(255,255,255,.98);border-color:var(--line)}
+html.light #tabbar button{color:#475569}
+html.light #tabbar button.on{color:var(--blue2);background:#e8f0ff}
+@media(min-width:900px){html.light #tabbar{background:linear-gradient(180deg,#2563eb 0%,#1d4ed8 50%,#1e3a8a 100%)}html.light #tabbar button{color:rgba(255,255,255,.9)}html.light #tabbar button.on{background:rgba(255,255,255,.18);color:#fff}}
+html.light .bell b{border-color:#fff}
+html.light .card,html.light .kpi,html.light .loja,html.light .menu{background:#fff;box-shadow:0 4px 14px rgba(15,40,70,.06)}
+html.light .card p{color:#334155}html.light .item .m,html.light .agrow .m{color:#475569}
+html.light .item{background:#fff}
+html.light .chip{background:#fff;color:#334155}html.light .chip.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+html.light .tag{background:#e6eeff;color:#1d4ed8}html.light .tag.r{background:#fde2e4;color:#be123c}html.light .tag.w{background:#fef3c7;color:#92400e}html.light .tag.g{background:#dcfce7;color:#166534}
+html.light .f,html.light input.f,html.light .filtros select{background:#fff;color:var(--text)}
+html.light .btn{background:linear-gradient(145deg,#3b82f6,#1d4ed8)}
+html.light .btn.s{background:#e8f0ff;color:#1d4ed8}html.light .btn.ok{background:#16a34a}html.light .btn.r{background:#dc2626}html.light .btn.w{background:#d97706}
+html.light .mrow .mi{background:#e8f0ff;color:#1d4ed8}
+html.light .kpi.r{background:linear-gradient(160deg,#fff1f2,#fff);border-color:#fecdd3}html.light .kpi.r small{color:#be123c}
+html.light .need{background:linear-gradient(160deg,#fff7e6,#fff);border-color:#fcd34d}html.light .need small,html.light .need>b{color:#92400e}
+html.light .need.ok{background:linear-gradient(160deg,#ecfdf3,#fff);border-color:#86efac}html.light .need.ok small{color:#166534}
+html.light .bub.c{background:#e8f0ff}html.light .bub.l{background:#dcfce7}html.light .bub.a{background:#ede9fe}
+html.light #toast{background:#0f1f3d;color:#fff}
+html.light .sw i{background:#cbd5e1}html.light .sw i:after{background:#fff}
+html.light .upd button{background:#fff;color:#1d4ed8}
+/* tema escuro: versões escuras das cores suaves */
+html:not(.light) .c-azul,html:not(.light) .c-lilas,html:not(.light) .c-menta,html:not(.light) .c-pessego,html:not(.light) .c-rosa{--t1:rgba(255,255,255,.05);--t2:rgba(255,255,255,.1)}
+html:not(.light) .c-azul{--tc:#93c5fd}html:not(.light) .c-lilas{--tc:#c4b5fd}html:not(.light) .c-menta{--tc:#6ee7b7}html:not(.light) .c-pessego{--tc:#fdba74}html:not(.light) .c-rosa{--tc:#f9a8d4}
+html:not(.light) .subtab.on{color:#0b1c2d}html:not(.light) .subtab .semo{background:rgba(255,255,255,.1)}
+html:not(.light) .stat,html:not(.light) .pic{background:rgba(255,255,255,.06)!important}
+html:not(.light) .pmot{color:#cbd5e1}html:not(.light) .heroic{background:rgba(59,130,246,.2)}
+html:not(.light) .pill.u0{background:rgba(239,68,68,.2);color:#fca5a5}html:not(.light) .pill.u1{background:rgba(245,158,11,.2);color:#fcd34d}html:not(.light) .pill.u2{background:rgba(148,163,184,.2);color:#cbd5e1}
+html:not(.light) .live{color:#86efac}
 </style>
 </head>
 <body><div class="app">
-<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><div class="live" id="statusText"><i></i>Central 5.5</div><button class="bell" id="sino" data-tab="vResolver" aria-label="Pendências"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><div class="avatar" id="avatar">MF</div></header>
+<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><label class="busca"><span>🔍</span><input id="busca" type="search" placeholder="Buscar pendências, pedidos, clientes…" autocomplete="off"><kbd>Ctrl + K</kbd></label><div class="live" id="statusText"><i></i>Central 5.7 Online</div><button class="bell" id="sino" data-tab="vResolver" aria-label="Pendências"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><button class="tema" id="temaBt" data-tema="1" aria-label="Trocar tema">☾</button><div class="avatar" id="avatar">MF</div></header>
 <main id="vInicio" class="view on"></main>
 <main id="vResolver" class="view"></main>
 <main id="vLojas" class="view"></main>
@@ -178,8 +319,8 @@ details.login .lgbody{padding:0 14px 14px}details.login .lgbody h3{display:none}
 <main id="vControle" class="view"></main>
 <main id="vList" class="view"><button class="back" data-back>‹ Voltar</button><div class="head"><div><div class="eyebrow" id="lEye"></div><h2 id="lTitle"></h2></div></div><div class="list" id="lBody"></div></main>
 <main id="vDet" class="view"><button class="back" data-back>‹ Voltar</button><div id="dBody"></div></main>
-<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.5 · ao vivo pelo seu Firebase</span></footer>
+<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.7 · ao vivo pelo seu Firebase</span></footer>
 </div>
-<nav id="tabbar"><button data-tab="vInicio" class="on"><i><svg class="i" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></svg></i>Início</button><button data-tab="vResolver"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 9 5 4h14l2 5"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/></svg></i>Lojas</button><button data-tab="vAgenda"><i><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h3v3H8z"/></svg></i>Agenda</button><button data-tab="vErros"><i><svg class="i" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></i>Controle</button></nav>
+<nav id="tabbar"><div class="navbrand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><button data-tab="vInicio" class="on"><i class="e">🏠</i>Início</button><button data-tab="vResolver"><i class="e">✅</i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i class="e">🏪</i>Lojas</button><button data-tab="vAgenda"><i class="e">📅</i>Agenda</button><button data-tab="vErros"><i class="e">⚠️</i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i class="e">🤖</i>Controle</button></nav>
 <div id="toast" role="status"></div>
-<script src="app.js?v=6700"></script></body></html>
+<script src="app.js?v=6912"></script></body></html>
