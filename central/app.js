@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -189,7 +189,7 @@
   }
 
   // ---------- navegação: 4 abas + listas e detalhes ----------
-  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vErros', 'vControle'];
+  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vErros', 'vControle', 'vMsgs'];
   const views = [...TABS, 'vList', 'vDet'];
   let ABA = 'vInicio';
   let pilha = [ABA];
@@ -766,6 +766,7 @@
     h += urg + ap ? `<button class="need" data-tab="vResolver"><span class="n">${IC.spark}</span><span><b>Precisa de você agora</b><small>${urg} urgente(s) · ${ap} para ação · ${esp} podem esperar</small></span><b>${IC.chev}</b></button>`
       : `<button class="need ok" data-tab="vResolver"><span class="n">${IC.check}</span><span><b>Tudo em dia</b><small>Nada urgente${esp ? ' · ' + esp + ' item(ns) podem esperar' : ''}</small></span><b>${IC.chev}</b></button>`;
     // v6.6.0 (Central 5.4): novos anúncios sugeridos no Shopee Ads
+    h += msgsCard(); // Central 5.8: caixa de mensagens (o que antes ia para o chat)
     h += metaCard(cs); // Central 5.5: meta de anúncios
     h += adnCard(cs);
     // computadores (semáforo)
@@ -855,6 +856,39 @@
     $('vResolver').innerHTML = h;
     const bar = $('vResolver').querySelector('.subtabs'), on = bar && bar.querySelector('.subtab.on');
     if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
+  }
+
+  // ---------- Central 5.8: Mensagens (o robô não escreve mais no chat; tudo chega aqui) ----------
+  const MSGK = { gerente: ['🧠', 'Gerente Geral'], resumo: ['📋', 'Resumo'], devolucao: ['↩️', 'Devoluções'], pedidos: ['📦', 'Pedidos e etiquetas'], atendimento: ['💬', 'Atendimento'], anuncios: ['📣', 'Anúncios e Ads'], alerta: ['⚠️', 'Alerta'], aviso: ['🔔', 'Aviso'] };
+  let MSGF = '', MSGOPEN = new Set();
+  const lsMsg = () => { try { return +localStorage.getItem('mlfMsgVisto') || 0; } catch (e) { return 0; } };
+  const semEmo = (t) => String(t || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').replace(/^GERENTE · /, '') || String(t || '');
+  const msgsTodas = () => { const out = []; contas().forEach((ct, ci) => { for (const m of (ct.D && ct.D.cx) || []) out.push({ ...m, t: semEmo(m.t), ci, nome: ct.nome }); }); return out.sort((a, b) => b.at - a.at); };
+  const msgsNaoLidas = () => { const v = lsMsg(); return msgsTodas().filter((m) => m.at > v).length; };
+  const diaRot = (t) => { const d = new Date(t - 3 * 3600e3).toISOString().slice(0, 10), h = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), o = new Date(Date.now() - 27 * 3600e3).toISOString().slice(0, 10); return d === h ? 'Hoje' : d === o ? 'Ontem' : d.slice(8) + '/' + d.slice(5, 7); };
+  const horaRot = (t) => new Date(t).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  function msgsCard() {
+    const l = msgsTodas(); if (!l.length) return '';
+    const nv = msgsNaoLidas();
+    return `<div class="card msgcard"><div class="cardhead"><h4>📬 Mensagens ${nv ? `<span class="tag r">${nv} nova${nv > 1 ? 's' : ''}</span>` : ''}</h4><button class="textbtn" data-tab="vMsgs">Ver todas ›</button></div>${l.slice(0, 3).map((m) => { const [e] = MSGK[m.k] || MSGK.aviso; return `<button class="msgmini" data-tab="vMsgs"><span>${e}</span><span><b>${esc(m.t)}</b><small>${esc(String(m.x || '').split('\n')[0] || '')}</small></span><em>${horaRot(m.at)}</em></button>`; }).join('')}</div>`;
+  }
+  function mensagens() {
+    const todas = msgsTodas(), visto = lsMsg(), multi = contas().length > 1;
+    const tipos = Object.keys(MSGK).filter((k) => todas.some((m) => m.k === k));
+    const l = todas.filter((m) => !MSGF || m.k === MSGF);
+    let h = `<div class="hero"><span class="heroic">📬</span><div><h1>Mensagens</h1><p>Avisos, Gerente Geral, rotinas e resumos. O robô não escreve mais no chat do Telegram: só responde quando você pede, e manda o Bom dia e o resumo do fim do dia.</p></div></div>`;
+    if (tipos.length > 1) h += `<div class="tipos"><button class="tipo ${!MSGF ? 'on' : ''}" data-msgf=""><span>🗂️</span>Todas<b>${todas.length}</b></button>${tipos.map((k) => `<button class="tipo ${MSGF === k ? 'on' : ''}" data-msgf="${k}"><span>${MSGK[k][0]}</span>${MSGK[k][1]}<b>${todas.filter((m) => m.k === k).length}</b></button>`).join('')}</div>`;
+    if (!l.length) h += `<div class="ok-vazio"><span>📭</span><b>Nenhuma mensagem.</b><small>Quando o sistema ou o Gerente tiverem algo para contar, aparece aqui.</small></div>`;
+    let dia = '';
+    for (const m of l) {
+      const d = diaRot(m.at); if (d !== dia) { dia = d; h += `<div class="sec">${d}</div>`; }
+      const [e, nomeK] = MSGK[m.k] || MSGK.aviso, id = m.ci + ':' + m.i, aberto = MSGOPEN.has(id);
+      h += `<button class="msg ${m.at > visto ? 'nova' : ''} ${aberto ? 'aberta' : ''}" data-msg="${esc(id)}"><span class="pic">${e}</span><span class="pbody"><b>${esc(m.t)}</b><small>${esc(nomeK)} · ${horaRot(m.at)}${m.n > 1 ? ` · ${m.n}×` : ''}${multi ? `<span class="tag">${esc(m.nome)}</span>` : ''}</small>${m.x ? `<span class="msgx">${esc(m.x)}</span>` : ''}</span>${m.at > visto ? '<i class="novo"></i>' : ''}</button>`;
+    }
+    $('vMsgs').innerHTML = h;
+    // abriu a caixa: marca como lidas (o destaque some na próxima vez)
+    const ult = todas.length ? todas[0].at : 0;
+    if (ult > visto) { try { localStorage.setItem('mlfMsgVisto', String(ult)); } catch (e) { /* sem armazenamento */ } setTimeout(badge, 0); }
   }
 
   // ---------- Lojas ----------
@@ -1053,14 +1087,14 @@
   function badge() {
     const en = errosDe().filter((e) => !e.l).length, eb = $('erN'); if (eb) { eb.textContent = en > 99 ? '99+' : en; eb.hidden = !en; }
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
-    const s = $('sinoN'); if (s) { s.textContent = n > 99 ? '99+' : n; s.hidden = !n; }
+    const nm = msgsNaoLidas(); const s = $('sinoN'); if (s) { s.textContent = nm > 99 ? '99+' : nm; s.hidden = !nm; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.7 Online'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.8 Online'}`; }
   }
   function render() {
     REG = [];
     badge();
-    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else controle();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
   }
   const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
 
@@ -1073,6 +1107,8 @@
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
     if (el.dataset.fu != null) { FU = +el.dataset.fu || 0; SO_URG = FU === 1; return render(); }
+    if (el.dataset.msgf != null) { MSGF = el.dataset.msgf; return render(); }
+    if (el.dataset.msg) { const k = el.dataset.msg; if (MSGOPEN.has(k)) MSGOPEN.delete(k); else MSGOPEN.add(k); el.classList.toggle('aberta'); return; }
     if (el.dataset.sub) { haptic(); SUB = el.dataset.sub; TOP = ''; FU = 0; SO_URG = false; return render(); }
     if (el.dataset.tipo) { haptic(); TOP = el.dataset.tipo; FU = 0; SO_URG = false; return render(); }
     if (el.dataset.buscaLimpa) { BUSCA = ''; ['busca', 'buscaM'].forEach((i) => { const x = document.getElementById(i); if (x) x.value = ''; }); return render(); }
