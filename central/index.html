@@ -30,7 +30,7 @@ header{position:sticky;top:0;z-index:15;height:64px;display:flex;align-items:cen
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex:none}
 
 /* navegação: barra embaixo no celular, trilho lateral em tela larga */
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(6,1fr);background:rgba(11,28,45,.97);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(7,1fr);background:rgba(11,28,45,.97);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
 #tabbar button{border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;position:relative}
 #tabbar button i{font-style:normal;font-size:21px;line-height:1;display:grid;place-items:center}
 #tabbar button.on{color:#fff;background:rgba(37,99,235,.22)}
@@ -321,21 +321,47 @@ html:not(.light) .live{color:#86efac}
 .msgmini>span:first-child{font-size:20px;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;width:34px;height:34px;border-radius:10px;background:#eff6ff;display:grid;place-items:center;flex:none}
 .msgmini>span:nth-child(2){flex:1;min-width:0}.msgmini b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.msgmini small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.msgmini em{font-style:normal;color:var(--muted);font-size:11px}
 html:not(.light) .msg.nova{background:linear-gradient(90deg,rgba(37,99,235,.18),var(--card) 70%)}html:not(.light) .msgx{color:#cbd5e1}html:not(.light) .msgmini>span:first-child{background:rgba(255,255,255,.06)}
+
+/* Central 5.9: aba Crescer */
+.gbar{position:relative;height:9px;border-radius:999px;background:rgba(148,163,184,.22);margin:8px 0 4px}
+.gbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#22c55e)}
+.gbar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:currentColor;opacity:.55;border-radius:2px}
+.gnum{display:flex;align-items:baseline;gap:8px;margin-top:6px}.gnum b{font-size:22px;white-space:nowrap}.gnum span{color:var(--muted);font-size:12.5px}.gnum em{margin-left:auto;font-style:normal;font-weight:800;color:var(--blue2)}
+.gnum.s{margin-top:12px}.gnum.s b{font-size:17px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 6px}
+.g4 div{display:grid;gap:1px;padding:7px 8px;border:1px solid var(--line);border-radius:10px}.g4 small{color:var(--muted);font-size:10.5px}.g4 b{font-size:13.5px}
+.tg{color:#16a34a}.tr{color:#dc2626}
+.ggrp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}
+.ggrp span{display:grid;justify-items:center;text-align:center;padding:7px 4px;border-radius:10px;background:rgba(59,130,246,.08);font-size:11px;font-weight:600}.ggrp i{font-style:normal;font-size:17px}.ggrp b{font-size:15px}.ggrp small{color:var(--muted);font-size:10px;font-weight:500}
+.gcal{padding:0;overflow:hidden}.gcal.on{border-color:rgba(59,130,246,.55)}
+.gcal .gcalh{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:11px 12px}
+.gcal>*:not(.gcalh){margin-left:12px;margin-right:12px}.gcal>*:last-child{margin-bottom:12px}
+.gd{display:grid;justify-items:center;min-width:56px;padding:4px;border-radius:10px;background:rgba(59,130,246,.1)}.gd b{font-size:15px}.gd small{font-size:10px;color:var(--muted)}
+.gn{flex:1;min-width:0;display:grid}.gn small{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpasso{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}.gpasso span:not(.tag){flex:1}.gpasso small{color:var(--muted);font-size:11px;white-space:nowrap}
+.gpasso.feito span:not(.tag){text-decoration:line-through;color:var(--muted)}.gpasso.atrasado{background:rgba(239,68,68,.06)}
+.gchk{width:22px;height:22px;border-radius:7px;border:2px solid rgba(148,163,184,.6);background:none;color:#fff;font-weight:800;padding:0;flex:none;display:grid;place-items:center}.gchk.ok{background:#22c55e;border-color:#22c55e}
+.gcc{padding:9px 0;border-top:1px solid var(--line)}.gcc .t{display:grid}.gcc .t small{color:var(--muted);font-size:11px}.gcc .m{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12.5px;margin-top:4px}.gcc .m i{font-style:normal}
+.gcc ul{margin:5px 0 0;padding-left:18px;font-size:12px;color:var(--muted)}
+.gmeta{display:block;width:100%;text-align:left;font:inherit;color:inherit}
+.fl{display:grid;gap:4px;margin-top:10px;font-size:13px;font-weight:600}.fl input{padding:10px 12px;border-radius:10px;border:1px solid var(--line);font:inherit;background:transparent;color:inherit}
+@media (max-width:420px){.g4,.ggrp{grid-template-columns:1fr 1fr}#tabbar button{font-size:9.5px}}
 </style>
 </head>
 <body><div class="app">
-<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><label class="busca"><span>🔍</span><input id="busca" type="search" placeholder="Buscar pendências, pedidos, clientes…" autocomplete="off"><kbd>Ctrl + K</kbd></label><div class="live" id="statusText"><i></i>Central 5.8 Online</div><button class="bell" id="sino" data-tab="vMsgs" aria-label="Mensagens"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><button class="tema" id="temaBt" data-tema="1" aria-label="Trocar tema">☾</button><div class="avatar" id="avatar">MF</div></header>
+<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><label class="busca"><span>🔍</span><input id="busca" type="search" placeholder="Buscar pendências, pedidos, clientes…" autocomplete="off"><kbd>Ctrl + K</kbd></label><div class="live" id="statusText"><i></i>Central 5.9 Online</div><button class="bell" id="sino" data-tab="vMsgs" aria-label="Mensagens"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><button class="tema" id="temaBt" data-tema="1" aria-label="Trocar tema">☾</button><div class="avatar" id="avatar">MF</div></header>
 <main id="vInicio" class="view on"></main>
 <main id="vResolver" class="view"></main>
 <main id="vLojas" class="view"></main>
+<main id="vCresc" class="view"></main>
 <main id="vAgenda" class="view"></main>
 <main id="vErros" class="view"></main>
 <main id="vControle" class="view"></main>
 <main id="vMsgs" class="view"></main>
 <main id="vList" class="view"><button class="back" data-back>‹ Voltar</button><div class="head"><div><div class="eyebrow" id="lEye"></div><h2 id="lTitle"></h2></div></div><div class="list" id="lBody"></div></main>
 <main id="vDet" class="view"><button class="back" data-back>‹ Voltar</button><div id="dBody"></div></main>
-<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.8 · ao vivo pelo seu Firebase</span></footer>
+<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.9 · ao vivo pelo seu Firebase</span></footer>
 </div>
-<nav id="tabbar"><div class="navbrand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><button data-tab="vInicio" class="on"><i class="e">🏠</i>Início</button><button data-tab="vResolver"><i class="e">✅</i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i class="e">🏪</i>Lojas</button><button data-tab="vAgenda"><i class="e">📅</i>Agenda</button><button data-tab="vErros"><i class="e">⚠️</i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i class="e">🤖</i>Controle</button></nav>
+<nav id="tabbar"><div class="navbrand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><button data-tab="vInicio" class="on"><i class="e">🏠</i>Início</button><button data-tab="vResolver"><i class="e">✅</i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i class="e">🏪</i>Lojas</button><button data-tab="vCresc"><i class="e">📈</i>Crescer</button><button data-tab="vAgenda"><i class="e">📅</i>Agenda</button><button data-tab="vErros"><i class="e">⚠️</i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i class="e">🤖</i>Controle</button></nav>
 <div id="toast" role="status"></div>
-<script src="app.js?v=6913"></script></body></html>
+<script src="app.js?v=6923"></script></body></html>

@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -189,7 +189,7 @@
   }
 
   // ---------- navegação: 4 abas + listas e detalhes ----------
-  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vAgenda', 'vErros', 'vControle', 'vMsgs'];
+  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vCresc', 'vAgenda', 'vErros', 'vControle', 'vMsgs'];
   const views = [...TABS, 'vList', 'vDet'];
   let ABA = 'vInicio';
   let pilha = [ABA];
@@ -767,6 +767,7 @@
       : `<button class="need ok" data-tab="vResolver"><span class="n">${IC.check}</span><span><b>Tudo em dia</b><small>Nada urgente${esp ? ' · ' + esp + ' item(ns) podem esperar' : ''}</small></span><b>${IC.chev}</b></button>`;
     // v6.6.0 (Central 5.4): novos anúncios sugeridos no Shopee Ads
     h += msgsCard(); // Central 5.8: caixa de mensagens (o que antes ia para o chat)
+    h += cs.map((ct) => metaResumo(((ct.D || {}).gr || {}).meta)).join(''); // Central 5.9: meta do mês
     h += metaCard(cs); // Central 5.5: meta de anúncios
     h += adnCard(cs);
     // computadores (semáforo)
@@ -1022,6 +1023,94 @@
 
   // ---------- Central 5.5: meta de anúncios (ex.: chegar a 2.000 anúncios em 7 dias) ----------
   const MTA_ST = { ativa: ['em andamento', 'g'], pausada: ['pausada', 'w'], concluida: ['✅ meta batida', 'g'], encerrada: ['prazo acabou', 'w'], cancelada: ['cancelada', 'w'] };
+  // ---------- Central 5.9: aba Crescer (meta do mês, orçamento de Ads, calendário, concorrência, aprendizado) ----------
+  const SIT = { batida: ['Meta batida', 'g'], adiantado: ['Adiantado', 'g'], no_ritmo: ['No ritmo', 'g'], atrasado: ['Atrasado', 'w'], muito_atrasado: ['Bem atrasado', 'r'] };
+  const PORTE = { grande: ['Grande', 'r'], media: ['Média', 'w'], pequena: ['Pequena', ''] };
+  const ddmm = (s) => `${String(s).slice(8, 10)}/${String(s).slice(5, 7)}`;
+  const emQuando = (n) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n > 0 ? `em ${n} dias` : n === -1 ? 'ontem' : `há ${-n} dias`);
+  const barra = (pct, marca, cor) => `<div class="gbar"><i style="width:${Math.max(0, Math.min(100, pct || 0))}%;${cor ? 'background:' + cor : ''}"></i>${marca != null ? `<s style="left:${Math.max(0, Math.min(100, marca))}%"></s>` : ''}</div>`;
+  let CR_ABERTA = '';
+  function metaResumo(m) { // cartão pequeno para o Início
+    if (!m || !m.mf) return '';
+    const s = SIT[m.sit] || ['—', ''];
+    return `<button class="card gmeta" data-tab="vCresc"><div class="cardhead"><h4>🎯 Meta de ${esc(m.nm || 'do mês')}</h4><span class="tag ${s[1]}">${s[0]}</span></div>
+      <p><b>${money0(m.fat)}</b> de ${money0(m.mf)} · ${Math.round((m.fat || 0) / m.mf * 100)}% com ${m.tp}% do mês</p>${barra((m.fat || 0) / m.mf * 100, m.tp)}
+      <small>${m.sit === 'batida' ? 'Meta batida!' : `Precisa de ${money0(m.pd)}/dia · no ritmo atual fecha em ${money0(m.proj)}`}</small></button>`;
+  }
+  function crescer() {
+    const cs = contas();
+    let h = `<div class="pg"><h1>Crescer</h1><p>Meta do mês, orçamento de Ads, datas de campanha e concorrência.</p></div>`;
+    const com = cs.map((ct, ci) => ({ ct, ci, g: (ct.D || {}).gr })).filter((x) => x.g);
+    if (!com.length) { $('vCresc').innerHTML = h + vazio(cs.length ? 'Atualize a extensão MLF BRASIL para a 6.9.23 ou mais nova neste computador: a aba Crescer aparece na próxima atualização da Central.' : 'Sem dados ainda.'); return; }
+    const multi = com.length > 1;
+    for (const { ct, ci, g } of com) {
+      if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // meta
+      const m = g.meta;
+      if (m) {
+        if (m.mf) {
+          const s = SIT[m.sit] || ['—', ''];
+          h += `<div class="card"><div class="cardhead"><h4>🎯 Meta de ${esc(m.nm)}</h4><span class="tag ${s[1]}">${s[0]}</span></div>
+            <div class="gnum"><b>${money0(m.fat)}</b><span>de ${money0(m.mf)}</span><em>${Math.round((m.fat || 0) / m.mf * 100)}%</em></div>${barra((m.fat || 0) / m.mf * 100, m.tp)}
+            <small>${m.ped || 0} pedidos · a marca mostra onde deveria estar hoje (${m.tp}% do mês)</small>
+            ${m.ml ? `<div class="gnum s"><b>${money0(m.luc)}</b><span>de ${money0(m.ml)} de lucro depois dos Ads${m.lc ? '' : ' (parcial)'}</span><em>${Math.round((m.luc || 0) / m.ml * 100)}%</em></div>${barra((m.luc || 0) / m.ml * 100, m.tp, '#14b8a6')}` : ''}
+            <div class="g4"><div><small>Ritmo atual</small><b>${money0(m.rd)}/dia</b></div><div><small>Precisa por dia</small><b class="${m.pd > m.rd * 1.05 ? 'tr' : 'tg'}">${money0(m.pd)}</b></div><div><small>Projeção</small><b>${money0(m.proj)}</b></div><div><small>Faltam</small><b>${money0(m.falta)}</b><small>${m.rest} dia(s)</small></div></div>
+            ${(m.alv || []).length ? `<h3>O QUE COBRE A DIFERENÇA</h3>${m.alv.map(([t, p, v]) => `<div class="kv"><span>${esc(t)}<br><small style="color:var(--muted)">${esc(p)}</small></span><b class="tg">≈ +${money0(v)}</b></div>`).join('')}<small>Juntas: ≈ ${money0(m.cob)} de ${money0(m.gap)} que faltam pela projeção (efeito medido na sua loja, não é garantia).</small>` : ''}
+            <div class="row2" style="margin-top:10px"><button class="btn s" ${reg(() => metaForm(m), ci)}>✏️ Mudar a meta</button></div></div>`;
+        } else if (m.fat != null) {
+          h += `<div class="card"><div class="cardhead"><h4>🎯 Meta de ${esc(m.nm)}</h4><span class="tag">sem meta</span></div><p>Até agora: <b>${money0(m.fat)}</b> em ${m.ped || 0} pedidos. No ritmo atual o mês fecha em <b>${money0(m.proj)}</b>.</p><div class="row2"><button class="btn ok" ${reg(() => metaForm(m), ci)}>🎯 Definir a meta do mês</button></div></div>`;
+        } else if (m.err) h += `<div class="card"><h3>META DO MÊS</h3><p>${esc(m.err)}</p></div>`;
+      }
+      // orçamento de Ads
+      const o = g.orc;
+      if (o) {
+        h += `<div class="card"><div class="cardhead"><h4>📊 Orçamento de Ads · Shopee</h4><span class="tag ${o.teto ? 'r' : o.modo === 'a' ? 'g' : ''}">${o.teto ? 'Teto atingido' : o.modo === 'a' ? 'Automático' : 'Proposta'}</span></div>
+          <div class="gnum"><b>${money0(o.gasto)}</b><span>gastos de ${money0(o.max)}${o.pct != null ? ` (${o.pct}% do ${esc(o.rot)})` : ' (valor fixo)'}</span><em>${o.cons != null ? o.cons + '%' : '—'}</em></div>${barra(o.cons, o.tp, '#f59e0b')}
+          <div class="g4"><div><small>Saldo</small><b class="${o.teto ? 'tr' : 'tg'}">${money0(o.saldo)}</b></div><div><small>Limite de hoje</small><b>${money0(o.lim)}/dia</b></div><div><small>Reserva</small><b>${money0(o.res)}</b>${o.rl ? `<small>liberada: ${esc(o.rl)}</small>` : ''}</div><div><small>Distribuído</small><b>${money0(o.aloc)}/dia</b>${o.na > 1 ? `<small>${money0(o.na)} guardados</small>` : ''}</div></div>
+          <div class="ggrp">${[['v', '🏆', 'Vencedores'], ['c', '🌱', 'Crescimento'], ['t', '🧪', 'Testes'], ['f', '⚠️', 'Sem retorno']].map(([k, e, n]) => `<span><i>${e}</i>${n}<b>${o.grp[k][0]}</b><small>${k === 'f' ? 'sugestão: pausar' : money0(o.grp[k][1]) + '/dia'}</small></span>`).join('')}</div>
+          <small>Calculado ${ha(o.at)}. ${o.mud ? `${o.mud} campanha(s) com orçamento a mudar.` : 'Nenhuma mudança grande a fazer agora.'}</small>
+          <div class="row2" style="margin-top:10px">${o.modo === 'p' && o.mud ? `<button class="btn ok" ${reg(() => confirma(`Aplicar os orçamentos propostos em ${o.mud} campanha(s) da Shopee Ads?`, () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')), ci)}>📊 Aplicar orçamentos</button>` : ''}<button class="btn s" ${reg(() => sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'), ci)}>🔄 Recalcular</button></div></div>`;
+      }
+      // calendário
+      const cal = g.cal || [];
+      if (cal.length) {
+        h += `<h3 class="tt2">🗓️ Datas de campanha</h3>`;
+        for (const d of cal) {
+          const pend = d.st.filter((x) => !x[4] && x[3] !== 'feito' && (x[3] === 'atrasado' || x[3] === 'hoje')).length;
+          const pr = PORTE[d.p] || ['', ''], k = ci + ':' + d.u, aberta = CR_ABERTA === k || (!CR_ABERTA && d === cal.find((x) => x.f >= 0 && x.p !== 'pequena'));
+          h += `<div class="card gcal${aberta ? ' on' : ''}"><button class="gcalh" ${reg(() => { CR_ABERTA = aberta ? '-' : k; render(); }, ci)}><span class="gd"><b>${ddmm(d.dia)}</b><small>${emQuando(d.f)}</small></span><span class="gn"><b>${esc(d.n)}</b><small>${esc(d.dc)}</small></span><span>${d.res ? `<span class="tag ${d.res[0] >= 0 ? 'g' : 'r'}">${d.res[0] >= 0 ? '+' : ''}${d.res[0]}%</span>` : d.f < 0 ? '<span class="tag">medindo</span>' : pend ? `<span class="tag w">${pend} pendente(s)</span>` : `<span class="tag ${pr[1]}">${pr[0]}</span>`}</span></button>`;
+          if (aberta) {
+            h += d.st.map(([id, t, q, est, auto]) => `<div class="gpasso ${est}">${auto ? '<span class="tag">auto</span>' : `<button class="gchk${est === 'feito' ? ' ok' : ''}" ${reg(() => sendRaw({ action: 'x', op: 'calp', key: `${d.u}|${id}|${est === 'feito' ? '0' : '1'}`, s: '' }, est === 'feito' ? 'Desmarcar passo' : 'Marcar passo como feito'), ci)} aria-label="Marcar">${est === 'feito' ? '✓' : ''}</button>`}<span>${esc(t)}</span><small class="${est === 'atrasado' ? 'tr' : ''}">${ddmm(q)}${est === 'atrasado' ? ' · atrasado' : est === 'hoje' ? ' · hoje' : ''}</small></div>`).join('');
+            if ((d.pr || []).length) h += `<h3>PRODUTOS E DESCONTO MÁXIMO SEGURO</h3>${d.pr.map(([n, p, pct]) => `<div class="kv"><span>${esc(n)}<br><small style="color:var(--muted)">${money(p)}</small></span><b class="${pct ? 'tg' : 'tr'}">${pct == null ? '—' : pct ? 'até ' + pct + '%' : 'sem espaço'}</b></div>`).join('')}<small>Maior desconto em que o líquido na Shopee ainda cobre a Entrada.</small>`;
+            if (d.rf != null) h += `<p style="margin-top:8px">${d.rf ? '🚀 Reforço de Ads preparado: aprove em Resolver → Campanhas.' : '⚠️ O reforço de Ads não pôde ser preparado.'}</p>`;
+            if (d.res) h += `<p style="margin-top:8px">📊 ${money0(d.res[1])}/dia contra ${money0(d.res[2])}/dia nas 4 semanas antes · ${d.res[3]} pedidos.</p>`;
+          }
+          h += '</div>';
+        }
+      }
+      // concorrência
+      const c = g.cc;
+      if (c) {
+        h += `<div class="card"><div class="cardhead"><h4>🔎 Concorrência · Shopee</h4><span class="tag ${c.on ? 'g' : ''}">${c.on ? 'coleta ligada' : 'coleta desligada'}</span></div>
+          <p>${c.n} de ${c.fila} anúncio(s) comparados · <b>${c.tf}</b> com algo a melhorar · hoje ${c.hoje}/${c.pd} buscas${c.mot ? ` · próxima: ${esc(c.mot)}` : ''}</p>
+          ${(c.it || []).map((x) => `<div class="gcc"><div class="t"><b>${esc(x.n)}</b><small>busca “${esc(x.pal)}” · ${ha(x.at)}</small></div><div class="m"><span>${x.pos == null ? `<i class="tag w">fora dos ${x.lido}</i>` : `<i class="tag ${x.pos <= 10 ? 'g' : ''}">${x.pos}º</i>`}</span><span>${money(x.pm)} · rivais ${money(x.pr)}${x.gap != null ? ` <b class="${x.gap >= 15 ? 'tr' : x.gap <= -15 ? 'tg' : ''}">${x.gap > 0 ? '+' : ''}${x.gap}%</b>` : ''}</span><span>🚚 ${x.fg}/${x.rv}</span></div>${x.tf.length ? `<ul>${x.tf.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<small>Parecido com os concorrentes.</small>'}</div>`).join('')}
+          <div class="row2" style="margin-top:10px"><button class="btn s" ${reg(() => sendRaw({ action: 'x', op: 'conc', key: '-', s: '' }, 'Pesquisar concorrência agora'), ci)}>🔎 Pesquisar o próximo agora</button></div></div>`;
+      }
+      // aprendizado
+      if ((g.ap || []).length) {
+        h += `<div class="card"><div class="cardhead"><h4>🧠 O que funciona na sua loja</h4></div>${g.ap.map(([n, q, mel, pio, lift, peso]) => `<div class="kv"><span>${esc(n)}<br><small style="color:var(--muted)">${mel} de ${q} melhoraram · ${pio} pioraram</small></span><b class="${lift >= 0.05 ? 'tg' : lift <= -0.05 ? 'tr' : ''}">${lift >= 0 ? '+' : ''}${Math.round(lift * 100)}%${peso ? `<small style="display:block;font-weight:600">${peso > 1.02 ? '↑ sobe no plano' : peso < 0.98 ? '↓ desce no plano' : '= igual'}</small>` : '<small style="display:block;font-weight:600">aguardando</small>'}</b></div>`).join('')}<small>Efeito medido contra os anúncios que não foram mexidos no mesmo período.</small></div>`;
+      }
+    }
+    $('vCresc').innerHTML = h;
+  }
+  function metaForm(m) {
+    atual = { tipo: 'meta', item: m };
+    $('dBody').innerHTML = `<div class="card"><h3>META DE ${esc(String(m.nm || '').toUpperCase())}</h3><p>Quanto você quer faturar (e lucrar, depois dos Ads) na Shopee este mês. Pode escrever 80000, 80.000 ou 80 mil.</p>
+      <label class="fl">Faturamento do mês<input id="mFat" inputmode="numeric" value="${m.mf || ''}" placeholder="ex.: 80 mil"></label>
+      <label class="fl">Lucro depois dos Ads (opcional)<input id="mLuc" inputmode="numeric" value="${m.ml || ''}" placeholder="ex.: 15 mil"></label></div>
+      <div class="acts"><button class="btn ok" data-a="msave">🎯 Salvar a meta</button></div>`;
+    mostra('vDet');
+  }
   function metaCard(cs) {
     const l = cs.flatMap((ct, ci) => ((ct.D || {}).mta || []).map((x) => ({ ...x, ci })));
     if (!l.length) return '';
@@ -1089,12 +1178,12 @@
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const nm = msgsNaoLidas(); const s = $('sinoN'); if (s) { s.textContent = nm > 99 ? '99+' : nm; s.hidden = !nm; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.8 Online'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.9 Online'}`; }
   }
   function render() {
     REG = [];
     badge();
-    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vCresc') crescer(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
   }
   const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
 
@@ -1162,6 +1251,7 @@
     if (el.dataset.a === 'hc' && atual && atual.tipo === 'hst') { const t = ($('fCor').value || '').trim(); if (t.length < 5) return alert('Escreva como ele devia ter respondido.'); haptic(); return sendRaw({ action: 'x', op: 'hc', key: atual.item.k, s: '', texto: t }, 'Corrigir resposta: ' + atual.item.cl); }
     if (el.dataset.a === 'ad' && atual && atual.tipo === 'apr') { haptic(); return confirma('Desfazer este aprendizado? Ele sai do banco do Atendente.', () => sendRaw({ action: 'x', op: 'ad', key: atual.item.k, s: '' }, 'Desfazer aprendizado')); }
     if (el.dataset.df != null) return dataForte(D.cam.df);
+    if (el.dataset.a === 'msave' && atual && atual.tipo === 'meta') { haptic(); const f = ($('mFat') || {}).value || '', l = ($('mLuc') || {}).value || ''; if (!String(f).trim()) return toast('Escreva o faturamento do mês.'); return sendRaw({ action: 'x', op: 'meta', key: '-', s: '', texto: `${f}|${l}` }, 'Salvar meta do mês'); }
     if (['dfa', 'dfc', 'dfe'].includes(el.dataset.a) && atual && atual.tipo === 'df') { haptic(); const x = atual.item; const msg = { dfa: `Ligar o modo data forte? Orçamento +${x.pct}% em ${x.n} campanha(s), até ${money(x.ex)} a mais por dia, até ${quando(x.fim)}.`, dfc: 'Cancelar o plano de data forte?', dfe: 'Encerrar o modo data forte agora e voltar os orçamentos ao normal?' }[el.dataset.a]; return confirma(msg, () => sendRaw({ action: 'x', op: el.dataset.a, key: x.id, s: '' }, { dfa: 'Ligar data forte', dfc: 'Cancelar data forte', dfe: 'Encerrar data forte' }[el.dataset.a])); }
     if (el.dataset.a === 'mlon' || el.dataset.a === 'mloff') { haptic(); return confirma(el.dataset.a === 'mlon' ? 'Ligar as respostas automáticas do Mercado Livre (perguntas, pós-venda e reclamações)? Ele responde sozinho com o banco e as regras do Duoke; nas reclamações nunca devolve dinheiro nem autoriza devolução sozinho.' : 'Desligar as respostas automáticas do Mercado Livre?', () => sendRaw({ action: 'x', op: el.dataset.a, key: '-', s: '' }, el.dataset.a === 'mlon' ? 'Ligar respostas do ML' : 'Desligar respostas do ML')); }
     if ((el.dataset.a === 'mdr' || el.dataset.a === 'mdv') && atual && atual.tipo === 'med') { haptic(); return el.dataset.a === 'mdr' ? confirma('Rodar o médico agora? Ele confere tudo e conserta o que der.', () => sendRaw({ action: 'x', op: 'mdr', key: '-', s: '' }, 'Rodar o médico')) : sendRaw({ action: 'x', op: 'mdv', key: '-', s: '' }, 'Marcar médico como visto'); }
