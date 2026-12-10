@@ -503,7 +503,7 @@
       <div class="card dv-ped"><div class="dv-pl"><small>Pedido</small><b>#${esc(d.pe)} <button class="dv-copy" data-copiar="${esc(d.pe)}" aria-label="Copiar">⧉</button></b><div class="dv-val">${money(d.rv)}</div>${d.co ? `<small>👤 ${esc(d.co)}</small>` : ''}</div>${prod}</div>
       <div class="card"><h3>ANDAMENTO DA DEVOLUÇÃO</h3>${linha}</div>
       ${fim ? '' : `<div class="card dv-alerta"><b>⚠️ O que precisa ser feito?</b><p>${oque}</p>${prazo ? `<p class="hint2">⏰ Prazo para responder: <b>${esc(prazo)}</b></p>` : ''}</div>`}
-      ${d.lg ? lgCard(d) : ''}
+      ${d.lg ? lgCard(d) : '<div class="card"><h3>🚚 LOGÍSTICA DA DEVOLUÇÃO</h3><p class="hint2">Sem informação de envio. Atualize a extensão MLF BRASIL (6.9.24 ou mais nova) no computador desta loja: ela passa a ler o rastreio da devolução na Shopee.</p></div>'}
       <div class="card"><h3>💬 MOTIVO DA DEVOLUÇÃO</h3><span class="tag">${esc(d.mo || 'Sem motivo')}</span>${d.tx ? `<blockquote class="dv-q">“${esc(d.tx)}”</blockquote>` : ''}${d.sr ? '<p><span class="tag w">SEM DEVOLVER O PRODUTO</span></p>' : ''}${d.pc ? '<p><span class="tag">DEVOLUÇÃO PARCIAL</span></p>' : ''}</div>
       <div class="card"><h3>💬 CONVERSA COM O COMPRADOR</h3>${conversa}</div>
       <div class="card"><h3>🧾 RESUMO FINANCEIRO</h3>${fin}</div>
