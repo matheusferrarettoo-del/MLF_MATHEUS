@@ -1114,6 +1114,64 @@
   }
 
   // ---------- Controle ----------
+  // Central 5.10: modelos de comando (tocar = coloca na caixa do Assistente para você ajustar e enviar)
+  const MODELOS = [
+    ['📈 Vendas e resultados', [
+      ['Por que as vendas estão baixas hoje?', 'Compara hoje com outros dias no mesmo horário: tráfego, conversão, Ads, preço e concorrência'],
+      ['Quanto vendi hoje?', 'Vendas de hoje no Mercado Livre'],
+      ['Meta de vendas do mês: como estamos?', 'Faturamento e lucro contra a meta'],
+      ['Definir a meta de vendas do mês em 80 mil', 'Troque o valor pelo seu'],
+      ['Resumo do mês', 'O que os robôs fizeram e o efeito'],
+      ['Qual o estágio das contas?', 'Implantação, expansão, consolidação ou manutenção'],
+    ]],
+    ['📣 Shopee Ads', [
+      ['Analise quais anúncios da Shopee devem ganhar campanha de Ads', 'Lista os produtos que merecem Ads (com lucro pela Entrada) e ainda não têm campanha'],
+      ['Crie as campanhas de Ads que você sugeriu', 'Cria as campanhas da última análise (pede "sim" antes)'],
+      ['Orçamento de Ads do mês: quanto já gastei e quanto sobra?', 'Teto do mês, gasto, saldo e limite de hoje'],
+      ['Ative o modo data forte', 'Aumenta o orçamento dos Ads que dão lucro numa data de campanha'],
+    ]],
+    ['🏷️ Cupons, preços e promoções', [
+      ['Crie um cupom de 10% para pedidos acima de R$ 50 válido por 7 dias', 'Cupom de desconto da loja na Shopee (pede "sim" antes)'],
+      ['Quais cupons estão ativos?', 'Lista os cupons da Shopee'],
+      ['Encerre o cupom de 10%', 'Encerra um cupom ativo'],
+      ['Dar 10% de desconto nos anúncios parados da Shopee', 'Valida anúncio por anúncio (margem, promoções) e mostra o impacto antes'],
+      ['Aumentar o preço em 5% dos 10 anúncios mais vendidos no Mercado Livre', 'Mesmo comando de loja, para preço'],
+      ['Otimizar os preços do Mercado Livre', 'Ajustes de preço e promoção do ML para aprovar'],
+      ['Calendário de campanhas: próximas datas', 'Datas fortes, preparação e resultado'],
+    ]],
+    ['🛍️ Anúncios', [
+      ['Duplicar 5 anúncios da Shopee', 'Usa as opções salvas na aba Duplicar (pede "sim" antes)'],
+      ['Duplicar os 3 anúncios mais vendidos do Mercado Livre', 'Cópias com título, capa e GTIN novos'],
+      ['Copiar o anúncio MLB1234567 do Mercado Livre para a Shopee', 'Troque pelo número do anúncio'],
+      ['Quero chegar a 500 anúncios na Shopee', 'Cria a meta de anúncios e o plano para chegar lá'],
+      ['Trocar a variação Preto por Cru nos anúncios de MDF', 'Busca e monta a lista para você aprovar'],
+      ['O CACHEPÔ BORB saiu de linha', 'Zera o estoque das variações desse produto (pede "sim" antes)'],
+      ['Quais produtos estão fora de linha?', ''],
+      ['Como está o buybox?', 'Anúncios ganhando e perdendo o buybox na Shopee'],
+      ['Produto padronizado da Shopee', 'Recomendações de vínculo (SSP)'],
+    ]],
+    ['📦 Pedidos e atendimento', [
+      ['Mande as etiquetas da Shopee', 'Etiquetas dos pedidos prontos para envio'],
+      ['Gere as notas fiscais da Shopee', 'NF-e pela Shopee'],
+      ['Pedidos do Mercado Livre', 'Resumo dos pedidos do ML'],
+      ['Emita a DC-e do pedido 2000012345678', 'Troque pelo número do pedido'],
+      ['Devoluções da Shopee', 'Devoluções esperando você'],
+      ['Status do atendente Duoke', ''],
+    ]],
+    ['🖥️ Sistema', [
+      ['Como está tudo agora?', 'Lojas, rotinas, filas, IA e problemas'],
+      ['Por que o sistema parou?', 'Procura paradas sem consertar'],
+      ['Consertar as paradas do sistema', 'Conserta as seguras (sessão, filas, agendas)'],
+      ['Reenviar os vídeos da Shopee que deram erro', ''],
+      ['Rode a auditoria da Shopee', 'Roda agora a auditoria de anúncios'],
+      ['Mostre os erros recentes', ''],
+      ['Quais comandos existem?', 'Lista completa no chat'],
+    ]],
+  ];
+  function modelosHtml() {
+    return sec('MODELOS DE COMANDOS') + `<p class="hint2" style="margin:-2px 2px 8px">Toque num modelo: ele vai para a caixa do Assistente, você ajusta (valores, números) e envia. Os que mexem na loja pedem "sim" antes.</p>`
+      + MODELOS.map(([g, l], i) => `<details class="card mdl"${i === 0 ? ' open' : ''}><summary><b>${esc(g)}</b><small>${l.length}</small></summary>${l.map(([t, d]) => `<button class="mdl-i" data-modelo="${esc(t)}"><span>“${esc(t)}”</span>${d ? `<small>${esc(d)}</small>` : ''}</button>`).join('')}</details>`).join('');
+  }
   function controle() {
     const cs = contas();
     let h = `<div class="head"><div><div class="eyebrow">ROBÔS, AGENDA E AÇÕES</div><h2>Controle</h2></div></div>`;
@@ -1123,6 +1181,7 @@
     if (MODO !== 'fb' || !novaExt(ct)) {
       h += `<div class="card"><h3>CONTROLE COMPLETO</h3><p>${MODO !== 'fb' ? 'Entre com o login do MLF Sistema (aba Início) para ligar e desligar robôs, ver a agenda e mandar ações sem fechar a Central.' : 'Atualize a extensão deste computador para a 5.96.0 ou mais nova.'}</p></div>`;
       h += `<div class="qa">${[['painel', '▦ Painel no chat'], ['robos', '🤖 Robôs'], ['rotina', '◷ Rotina'], ['resultados', '📈 Resultados']].map(([c, t]) => `<button class="btn s" data-command="${c}">${t}</button>`).join('')}</div>`;
+      h += modelosHtml();
       $('vControle').innerHTML = h; return;
     }
     const rb = d.rb || { it: [] };
@@ -1140,6 +1199,7 @@
     h += sec(`ROBÔS (${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados)`) + Object.entries(grupos).map(([g, l]) => `<div class="card"><h3>${esc(g.toUpperCase())}</h3>${l.map((a) => `<button class="sw ${a.o ? 'on' : ''}" data-au="${esc(a.i)}" data-on="${a.o}"><span>${esc(a.n)}${a.r ? ' <span class="tag w">MEXE NA LOJA</span>' : ''}</span><i></i></button>`).join('')}</div>`).join('');
     // assistente
     h += sec('ASSISTENTE') + `<div class="card"><textarea class="f" id="fCmd" rows="2" maxlength="1000" placeholder="Ex.: como está o atendimento? · pausa o acompanhamento"></textarea><button class="btn" data-a2="cmd" style="width:100%;margin-top:8px">Enviar ao assistente ➤</button><p class="hint2">A resposta chega no Telegram. O que mexe na loja pede o seu "sim" lá.</p></div>`;
+    h += modelosHtml();
     // saúde técnica
     const sd = d.sd || { it: [] };
     h += sec('SAÚDE TÉCNICA') + `<div class="card">${(sd.it || []).length ? sd.it.map((x) => `<p>${x.n === 2 ? '🔴' : '🟡'} ${esc(x.t)}</p>`).join('') : '<p>🟢 Nada parado.</p>'}<div class="kv"><span>Extensão</span><b>${esc(ct.ver || d.ver || '—')}</b></div><div class="kv"><span>Último resumo enviado</span><b>${ha(ct.at)}</b></div></div>`
@@ -1398,6 +1458,7 @@
     if (el.dataset.au) { const on = el.dataset.on === '1'; const a = ((((contas()[CX] || {}).D || {}).rb || {}).it || []).find((x) => x.i === el.dataset.au) || {}; const rot = `${on ? 'Desligar' : 'Ligar'}: ${a.n || el.dataset.au}`; return on && !a.r ? ctl('au', el.dataset.au, '0', '', rot) : confirma(rot + '?', () => ctl('au', el.dataset.au, on ? '0' : '1', '', rot)); }
     if (el.dataset.a2 === 'refresh') { haptic(); if (MODO === 'fb') { contas().forEach((ct, i) => { if (online(ct)) filaEnviar({ v: 1, action: 'refresh' }, 'Atualizar dados', i); }); return atualizar(); } return sendRaw({ action: 'refresh' }); }
     if (el.dataset.a2 === 'agc') { const t = ($('fAg').value || '').trim(); if (!t) return alert('Escreva o que agendar e o horário. Ex.: rode o olist todo dia às 07:00 e às 14:00'); return confirma(`Agendar em ${(contas()[CX] || {}).nome}:\n"${t}"?`, () => ctl('agc', '', '', t, 'Agendar: ' + t.slice(0, 50))); }
+    if (el.dataset.modelo) { haptic(); const t = el.dataset.modelo, cx = $('fCmd'); if (cx) { cx.value = t; cx.focus(); cx.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Ajuste o texto se precisar e toque em Enviar.'); return; } return confirma(`Enviar este comando?\n\n"${t}"`, () => send(t)); }
     if (el.dataset.a2 === 'cmd') { const t = ($('fCmd').value || '').trim(); if (t) { send(t); $('fCmd').value = ''; } return; }
     if (el.dataset.command) { haptic(); return send(el.dataset.command); }
     if (el.dataset.go) { haptic(); return lista(el.dataset.go); }
