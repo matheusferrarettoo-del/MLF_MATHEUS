@@ -572,9 +572,35 @@
       <div class="card"><h3>PRODUTOS</h3>${(x.it || []).map((n) => `<p>• ${esc(n)}</p>`).join('')}${x.n > (x.it || []).length ? `<p class="hint2">… e mais ${x.n - x.it.length}.</p>` : ''}</div>
       <div class="acts"><button class="btn ok" data-a="la">🌱 Aprovar o lote</button><button class="btn s" data-a="lr">✖️ Recusar</button></div>`);
   }
+  // Central 5.10: proposta completa de título/descrição (o que, como está, como fica, por quê, impacto, ações)
+  const TIT_NOME = { titulo: 'Alterar título do anúncio', descricao: 'Alterar descrição do anúncio', ambos: 'Alterar título e descrição' };
   function titulo(x) {
-    det('tit', x, `<div class="card"><h3>TÍTULO E DESCRIÇÃO · SHOPEE</h3><p>Atual:</p><div class="bub c">${esc(x.de)}</div>${x.para ? `<p>Novo título:</p><div class="bub l">${esc(x.para)}</div>` : ''}${x.ds ? '<p>📝 Inclui uma descrição nova (veja o texto inteiro no computador, aba Títulos).</p>' : ''}${x.ok ? '' : '<p>⚠️ O texto tem problema: revise no computador (aba Títulos).</p>'}</div>
-      <div class="acts">${x.ok ? '<button class="btn ok" data-a="ta">✅ Aprovar</button>' : ''}<button class="btn s" data-a="tr">✖️ Rejeitar</button></div>`);
+    const o = x.o || (x.para ? (x.ds ? 'ambos' : 'titulo') : 'descricao');
+    const im = x.imp || {};
+    const u = (im.vd || 0) >= 20 ? ['Urgente', 'r'] : (im.vd || 0) >= 10 ? ['Para ação', 'w'] : ['Pode esperar', ''];
+    const chips = [(o === 'titulo' || o === 'ambos') && '🏷️ Título', (o === 'descricao' || o === 'ambos') && '📝 Descrição', (x.kw || []).length && '🔎 Palavras-chave'].filter(Boolean).map((c) => `<span class="pp-chip">${c}</span>`).join('');
+    const nt = x.nt || x.para || '';
+    const desc = (t, id) => t ? `<details class="pp-desc"${id ? ` id="${id}"` : ''}><summary>Ver descrição completa</summary><p>${esc(t)}</p></details>` : '';
+    det('tit', x, `
+      <div class="card pp-head"><div class="pp-ht"><span class="pp-ic">✏️</span><div><h2>${esc(TIT_NOME[o])}</h2><small>Shopee${x.lj ? ' · ' + esc(x.lj) : ''}${x.pid ? ' · ID ' + esc(x.pid) : ''}${x.sku ? ' · SKU ' + esc(x.sku) : ''}</small></div><span class="tag ${u[1]}">${u[0]}</span></div>
+        <div class="pp-prod">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : '<span class="dv-noimg">🛍️</span>'}<div><b>${esc(x.de)}</b>${x.preco ? `<small>${money(x.preco)}</small>` : ''}</div></div></div>
+      <div class="card"><h3>1 · O QUE ALTERAR</h3><div class="pp-chips">${chips}</div></div>
+      <div class="card"><h3>2 · COMO ESTÁ ATUALMENTE</h3>${o !== 'descricao' ? `<p class="pp-lb">Título atual</p><div class="pp-box old">${esc(x.de)}</div>` : ''}${o !== 'titulo' ? `<p class="pp-lb">Descrição atual</p>${x.dd ? desc(x.dd) : '<div class="pp-box old">(sem descrição lida)</div>'}` : ''}</div>
+      <div class="card pp-novo"><h3>3 · COMO FICARÁ</h3>
+        ${o !== 'descricao' ? `<p class="pp-lb">✅ Título proposto</p><div class="pp-box new" id="ppT">${esc(nt)}</div><textarea class="f" id="ppTe" maxlength="120" rows="3" hidden>${esc(nt)}</textarea>` : ''}
+        ${o !== 'titulo' ? `<p class="pp-lb">✅ Descrição proposta</p>${x.nd ? desc(x.nd, 'ppD') : '<p class="hint2">A descrição nova inteira está no computador (aba Títulos).</p>'}<textarea class="f" id="ppDe" rows="8" hidden>${esc(x.nd || '')}</textarea>` : ''}
+        ${(x.kw || []).length ? `<p class="pp-lb">🔎 Palavras de busca novas</p><div class="pp-chips">${x.kw.map((k) => `<span class="pp-kw">${esc(k)}</span>`).join('')}</div>` : ''}
+        ${x.ok ? '' : `<p class="hint2">⚠️ O texto proposto tem problema${(x.prob || []).length ? ': ' + esc(x.prob.join('; ')) : ''}. Edite antes de aplicar.</p>`}</div>
+      <div class="card"><h3>4 · POR QUE ALTERAR</h3>${(x.mot || []).length ? `<ul class="pp-ok">${x.mot.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '<p class="hint2">Proposta gerada pela rodada de títulos com IA (SEO do título e da descrição).</p>'}</div>
+      <div class="card pp-imp"><h3>5 · IMPACTO ESTIMADO</h3><div class="pp-kpis"><div><b>+${im.cl || 0}%</b><small>cliques</small></div><div><b>+${im.cv || 0}%</b><small>conversão</small></div><div class="g"><b>+${im.vd || 0}%</b><small>vendas</small></div>${im.rs ? `<div class="g"><b>${money0(im.rs)}</b><small>receita a mais/mês</small></div>` : ''}</div>
+        <p class="hint2">Estimativa pela regra do sistema (palavras de busca novas, tamanho do título, descrição e desempenho), sobre ${im.uv || 0} visita(s) e ${im.ped || 0} venda(s) nos últimos 30 dias. Confira o resultado real em 7 a 14 dias.</p></div>
+      <div class="card"><h3>6 · AÇÕES</h3><div class="pp-acts">
+        <button class="btn ok" data-a="ta" ${x.ok ? '' : 'disabled'}>✅ Aplicar alteração</button>
+        <button class="btn dv-out" data-a="te">✏️ Editar proposta</button>
+        <button class="btn dv-out2" data-a="tv">↗️ Ver anúncio</button>
+        <button class="btn dv-out2" data-a="tr">🙈 Ignorar</button>
+        <button class="btn ok pp-full" data-a="tx" id="ppSalvar" hidden>💾 Aplicar com as minhas edições</button>
+      </div><p class="hint2">A alteração aprovada é aplicada na próxima rodada de títulos (respeita a proteção de anúncio que já vendeu).</p></div>`);
   }
   function tarefa(c, t) {
     const feito = t.u && Date.now() - t.u.at < RECENTE;
@@ -595,7 +621,17 @@
     if (tipo === 'cmd') return a === 'ca' ? confirma(`Aprovar e executar o comando "${x.tx}"? Isso mexe na loja agora (dá para desfazer em Gerente → Comandos).`, () => x2('ca', x.id)) : confirma('Cancelar este comando?', () => x2('cc', x.id));
     if (tipo === 'mlp') return confirma(`Aplicar ${x.n} ajuste(s) de preço no Mercado Livre agora?`, () => x2('mp', 'ml'));
     if (tipo === 'lot') return a === 'la' ? confirma(`Aprovar o lote de ${x.n} anúncio(s) novo(s)? Ele entra na fila de duplicação.`, () => x2('la', x.id, x.c)) : confirma('Recusar este lote?', () => x2('lr', x.id, x.c));
-    if (tipo === 'tit') return a === 'ta' ? confirma('Aprovar a proposta de título/descrição?', () => x2('ta', x.k, x.s)) : confirma('Rejeitar a proposta?', () => x2('tr', x.k, x.s));
+    if (tipo === 'tit') {
+      if (a === 'te') { for (const [v, e] of [['ppT', 'ppTe'], ['ppD', 'ppDe']]) { if ($(e)) $(e).hidden = false; if ($(v)) $(v).hidden = true; } const b = $('ppSalvar'); if (b) b.hidden = false; ($('ppTe') || $('ppDe')).focus(); return; }
+      if (a === 'tv') { const u = x.link || ''; if (!u) return alert('Link do anúncio indisponível.'); return tg && typeof tg.openLink === 'function' ? tg.openLink(u) : window.open(u, '_blank'); }
+      if (a === 'tx') {
+        const t = (($('ppTe') || {}).value || '').trim(), d = (($('ppDe') || {}).value || '').trim();
+        if ($('ppTe') && t.length < 20) return alert('O título ficou curto demais.');
+        const ed = {}; if ($('ppTe') && t !== (x.nt || x.para || '')) ed.t = t; if ($('ppDe') && d && d !== (x.nd || '')) ed.d = d;
+        return confirma('Aplicar a proposta com as suas edições?', () => x2('ta', x.k, x.s, Object.keys(ed).length ? JSON.stringify(ed) : ''));
+      }
+      return a === 'ta' ? confirma('Aplicar a alteração proposta neste anúncio?', () => x2('ta', x.k, x.s)) : confirma('Ignorar esta proposta? Ela sai da lista.', () => x2('tr', x.k, x.s));
+    }
     if (tipo === 'est') return a === 'ee' ? confirma(`Executar "${x.t.t}" agora?`, () => x2('ee', x.t.k, x.c.id)) : confirma('Deixar esta tarefa de lado por 7 dias?', () => x2('ei', x.t.k, x.c.id));
     if (tipo === 'spt') return a === 'pa' ? confirma(`Aprovar a estratégia "${x.t}"?`, () => x2('pa', x.k, x.s)) : confirma('Rejeitar esta estratégia?', () => x2('pr', x.k, x.s));
   }
@@ -801,7 +837,7 @@
       tp = 'cam';
       if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">Aprovar</span>Shopee Ads', '', () => dataForte(cm.df), 0, { mk: 'sp' });
       for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', '<span class="tag w">Aprovar</span>', (x.it || []).slice(0, 3).join(' · '), () => lote(x), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
-      for (const x of cm.tit || []) add(2, 'Título/descrição novos', quando(x.at), '', x.para ? '→ ' + x.para : '', () => titulo(x), 0, { mk: 'sp' });
+      for (const x of cm.tit || []) { const im = x.imp || {}; add(im.vd >= 20 ? 0 : im.vd >= 10 ? 1 : 2, TIT_NOME[x.o] || 'Título/descrição novos', im.vd ? '📈 +' + im.vd + '% vendas' : quando(x.at), `${(x.kw || []).length ? '<span class="tag g">+' + x.kw.length + ' palavra(s)</span>' : ''}${x.ok ? '' : '<span class="tag w">Revisar</span>'}`, x.de, () => titulo(x), 0, { mk: 'sp' }); }
       const pl = d.pl || {};
       tp = 'pl';
       for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">Plano do gerente</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
@@ -963,6 +999,12 @@
     }
     // subabas coloridas
     h += `<div class="subtabs" role="tablist">${GRUPOS.map((g) => { const l = doGrupo(g); return `<button role="tab" aria-selected="${g.k === SUB}" class="subtab c-${g.cor} ${g.k === SUB ? 'on' : ''}" data-sub="${g.k}"><span class="semo">${g.emo}${l.length ? `<b>${l.length > 99 ? '99+' : l.length}</b>` : ''}</span><span class="snome">${esc(g.nome)}</span></button>`; }).join('')}</div>`;
+    // Central 5.10: resumo das propostas de anúncios (Campanhas e Anúncios)
+    if (SUB === 'cam') {
+      const props = contas().flatMap((ct) => (((ct.D || {}).cam || {}).tit || [])).filter((x) => x.imp);
+      if (props.length) { const vd = Math.round(props.reduce((t, x) => t + (x.imp.vd || 0), 0) / props.length), rs = props.reduce((t, x) => t + (x.imp.rs || 0), 0), kw = props.reduce((t, x) => t + (x.kw || []).length, 0);
+        h += `<div class="pp-sum"><div><b>${props.length}</b><small>propostas de anúncios</small></div><div class="g"><b>+${vd}%</b><small>vendas (média estimada)</small></div><div><b>${kw}</b><small>palavras de busca novas</small></div>${rs ? `<div class="v"><b>${money0(rs)}</b><small>receita a mais/mês</small></div>` : ''}</div>`; }
+    }
     // tipos da subaba (2ª fileira)
     const base = doGrupo(G);
     const tps = G.tps.concat(G.k === 'sis' ? [...new Set(base.map((x) => x.tp).filter((t) => !TOPICOS[t]))] : []).filter((k) => base.some((x) => x.tp === k));
