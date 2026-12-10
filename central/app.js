@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -23,7 +23,8 @@
   const ROT = { caso: 'Caso', dev: 'Devolução', vid: 'Vídeo', x: 'Aprovação', refresh: 'Atualizar dados', panel: 'Painel', ctl: 'Controle' };
   function sendRaw(obj, rotulo) {
     const payload = Object.assign({ v: 1 }, obj);
-    if (MODO === 'fb' && CONTAS[CX]) return filaEnviar(payload, rotulo || (payload.command ? '"' + String(payload.command).slice(0, 40) + '"' : (ROT[payload.action] || 'Ação') + (payload.op ? ' · ' + payload.op : '')), CX);
+    const fim = ehFinal(payload) && atual && atual.item ? { tipo: atual.tipo, item: atual.item } : null; // Central 5.10
+    if (MODO === 'fb' && CONTAS[CX]) return filaEnviar(payload, rotulo || (payload.command ? '"' + String(payload.command).slice(0, 40) + '"' : (ROT[payload.action] || 'Ação') + (payload.op ? ' · ' + payload.op : '')), CX, fim);
     if (!tg || typeof tg.sendData !== 'function') { alert('Abra esta Central pelo botão "🖥️ Abrir Central MLF" do teclado do robô no Telegram, ou entre com o login do MLF Sistema (aba Início).'); return; }
     const s = JSON.stringify(payload);
     if (s.length > 4096) { alert('Texto grande demais. Encurte e tente de novo.'); return; }
@@ -147,6 +148,7 @@
       CX = Math.max(0, CONTAS.findIndex((x) => x.id === antes));
       D = CONTAS[CX] ? CONTAS[CX].D : null;
       conferirResultados();
+      aplicarFeitos(); lerFeitosFb().then(() => { if (TABS.includes(pilha[pilha.length - 1])) render(); }).catch(() => null);
       return true;
     })().finally(() => { lendo = null; });
     return lendo;
@@ -165,24 +167,85 @@
   // v4.4: quem está usando o Mini App (responsável ou convidado do robô). A extensão manda a continuação no Telegram
   // (etiquetas, rascunhos, confirmações) para o chat dessa pessoa — só se ela for um chat autorizado do robô.
   const quemTg = () => { try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; return u && u.id ? String(u.id) : ''; } catch (e) { return ''; } };
-  async function filaEnviar(payload, rotulo, ci) {
+  async function filaEnviar(payload, rotulo, ci, fim) {
     const ct = CONTAS[ci]; const s = lsG();
     if (!ct || !s) return;
     try {
-      const id = await fbAdd(`usuarios/${s.uid}/centralCmd`, { conta: ct.id, p: JSON.stringify(payload).slice(0, 6000), at: Date.now(), t: String(rotulo || '').slice(0, 80), tc: quemTg() });
-      pendS([{ id, t: rotulo, at: Date.now(), c: ct.id, n: ct.nome }, ...pendG()]);
-      haptic(); toast(`📨 Enviado para ${ct.nome}. O computador faz em até 1 minuto.`);
+      const fk = fim ? ct.id + '|' + chaveItem(fim.item) : '';
+      const id = await fbAdd(`usuarios/${s.uid}/centralCmd`, { conta: ct.id, p: JSON.stringify(payload).slice(0, 6000), at: Date.now(), t: String(rotulo || '').slice(0, 80), tc: quemTg(), qn: quemNome(), fk });
+      pendS([{ id, t: rotulo, at: Date.now(), c: ct.id, n: ct.nome, fk }, ...pendG()]);
+      haptic();
+      if (fim) { marcarFeito(ci, fim, payload, rotulo, id); toast(`✅ Resolvido · ${ct.nome} faz na loja em até 1 minuto.`); }
+      else toast(`📨 Enviado para ${ct.nome}. O computador faz em até 1 minuto.`);
       agendarLeituras([35, 70, 110]);
       render();
     } catch (e) { toast('⚠️ ' + e.message, 6000); }
   }
+  // ---------- Central 5.10: pendência resolvida pelo Mini App ----------
+  // 1) grava no Firebase (usuarios/{uid}/centralFeito + o próprio comando) · 2) tira da lista na hora · 3) contador e
+  // 4) indicadores do painel se recalculam (tudo sai da mesma lista) · 5) guarda quem resolveu e quando.
+  // Se o computador avisar que a ação falhou, a pendência volta para a lista.
+  const FK = 'mlfC5feitos', FEITO_MAX = 48 * 36e5;
+  const feitosG = () => { try { return JSON.parse(localStorage.getItem(FK) || '{}'); } catch (e) { return {}; } };
+  const feitosS = (o) => { try { const v = Object.entries(o).filter(([, x]) => Date.now() - (x.at || 0) < FEITO_MAX).sort((a, b) => b[1].at - a[1].at).slice(0, 200); localStorage.setItem(FK, JSON.stringify(Object.fromEntries(v))); } catch (e) { /* ok */ } };
+  function ehFinal(p) {
+    if (!p || !p.action) return false;
+    if (p.action === 'dev') return /^(ac|pa|di|ag|ap|dd|de)$/.test(p.op || '');
+    if (p.action === 'caso') return /^(ok|enviar|cancelar)$/.test(p.op || '');
+    if (p.action === 'vid') return true;
+    if (p.action === 'x') return !!p.key && p.key !== '-' && !/^(hc|meta|calp|conc|orca|orcr|mdr|mdv|et)$/.test(p.op || '');
+    return false;
+  }
+  function hashTxt(t) { let h = 2166136261; t = String(t); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  const chaveItem = (x) => String((x && (x.sn || x.id || x.k || x.c || x.code)) || hashTxt(JSON.stringify(x || {}).slice(0, 400)));
+  const tituloItem = (x) => String((x && (x.co ? 'Devolução – ' + x.co : x.cl || x.tx || x.t || x.n || x.q || x.sn || x.id)) || 'Pendência').slice(0, 80);
+  function quemNome() {
+    try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; if (u && (u.first_name || u.username)) return [u.first_name, u.last_name].filter(Boolean).join(' ') + (u.username ? ' (@' + u.username + ')' : ''); } catch (e) { /* fora do Telegram */ }
+    const s = lsG(); return (s && s.email) || 'Central';
+  }
+  const ACAO_TXT = { ac: 'aceitou o reembolso', pa: 'ofereceu reembolso parcial', di: 'disputou', ag: 'aguardar a devolução', ap: 'aceitou a proposta', dd: 'desistiu da disputa', de: 'deixou para depois', ok: 'marcou como resolvido', enviar: 'enviou a resposta', cancelar: 'cancelou', vr: 'tentou de novo', vi: 'ignorou' };
+  // listas de pendências de uma conta: [objeto, campo] (o item sai do array)
+  function listasDe(D) {
+    if (!D) return [];
+    const L = [[D, 'casos'], [D, 'dev'], [D, 'vid'], [D.atd, 'duv'], [D.atd, 'rev'], [D.pre, 'cmd'], [D.cam, 'cmd'], [D.cam, 'lot'], [D.cam, 'tit'], [D.pl, 'sp']];
+    for (const c of (D.pl && D.pl.est) || []) L.push([c, 't']);
+    return L.filter(([o, k]) => o && Array.isArray(o[k]));
+  }
+  function aplicarFeitos() {
+    const F = feitosG(); if (!Object.keys(F).length) return;
+    for (const ct of contas()) for (const [o, k] of listasDe(ct.D)) o[k] = o[k].filter((x) => !F[ct.id + '|' + chaveItem(x)]);
+    if (CONTAS[CX]) D = CONTAS[CX].D;
+  }
+  function marcarFeito(ci, fim, payload, rotulo, cmd) {
+    const ct = CONTAS[ci] || contas()[ci]; if (!ct) return;
+    const k = chaveItem(fim.item);
+    const reg = { c: ct.id, n: ct.nome, k, tp: fim.tipo || payload.action, a: ACAO_TXT[payload.op] || String(rotulo || payload.op || ''), t: tituloItem(fim.item), q: quemNome(), qid: quemTg(), at: Date.now(), cmd: cmd || '' };
+    const F = feitosG(); F[ct.id + '|' + k] = reg; feitosS(F);
+    aplicarFeitos();
+    if (pilha[pilha.length - 1] === 'vDet' || pilha[pilha.length - 1] === 'vList') { pilha = [ABA]; mostra(ABA, false); }
+    const s = lsG();
+    if (s && s.uid && !FEITO_FB_OFF) fbAdd(`usuarios/${s.uid}/centralFeito`, { c: reg.c, n: reg.n, k: reg.k, tp: reg.tp, a: reg.a, t: reg.t, q: reg.q, qid: reg.qid, at: reg.at, cmd: reg.cmd, st: 'resolvido' }).catch((e) => { if (/regras|403/.test(e.message)) FEITO_FB_OFF = true; });
+  }
+  let FEITO_FB_OFF = false, feitoLidoEm = 0;
+  // as resolvidas em outro celular também somem daqui (lê no máximo a cada 5 min)
+  async function lerFeitosFb() {
+    const s = lsG(); if (!s || !s.uid || FEITO_FB_OFF || Date.now() - feitoLidoEm < 5 * 60e3) return;
+    feitoLidoEm = Date.now();
+    try {
+      const j = await fbGet(`usuarios/${s.uid}/centralFeito`, 'pageSize=40&orderBy=at%20desc'); LEITURAS++;
+      const F = feitosG(); let mud = false;
+      for (const d of (j && j.documents) || []) { const f = campos(d.fields); if (!f.c || !f.k || Date.now() - (+f.at || 0) > FEITO_MAX) continue; const key = f.c + '|' + f.k; if (!F[key]) { F[key] = f; mud = true; } }
+      if (mud) { feitosS(F); aplicarFeitos(); }
+    } catch (e) { if (/regras|403/.test(e.message)) FEITO_FB_OFF = true; }
+  }
+  function desfazFeito(fk) { const F = feitosG(); if (F[fk]) { delete F[fk]; feitosS(F); return true; } return false; }
   function conferirResultados() {
     const l = pendG(); if (!l.length) return;
     const fica = [];
     for (const p of l) {
       const ct = CONTAS.find((c) => c.id === p.c);
       const r = ct && ct.D && (ct.D.res || []).find((x) => x.id === p.id);
-      if (r) toast(`${r.ok ? '✅' : '⚠️'} ${p.t}: ${r.msg}`, 7000);
+      if (r) { toast(`${r.ok ? '✅' : '⚠️'} ${p.t}: ${r.msg}`, 7000); if (!r.ok && p.fk && desfazFeito(p.fk)) toast(`⚠️ ${p.t} não deu certo (${r.msg}): voltou para a lista.`, 8000); }
       else if (Date.now() - p.at < 30 * 60e3) fica.push(p);
     }
     pendS(fica);
@@ -314,7 +377,7 @@
       $('lBody').innerHTML = cop.length ? cop.map((x, i) => `<button class="item" data-cop="${i}"><div class="t"><span>${esc(x.t || '(sem título)')}</span><span style="font-weight:600;font-size:10px;color:#8ea6b8">${esc(x.h || '')}</span></div><div class="s"><span class="tag ${x.o === 'ml' ? '' : 'g'}">${x.o === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE'}</span>${x.ok ? '' : '<span class="tag r">ERRO</span>'}${x.lj ? esc(x.lj) + ' · ' : ''}${x.p ? money(x.p) + ' · ' : ''}${x.para ? 'cópia ' + esc(x.para) : ''}</div>${x.er ? `<div class="m">⚠️ ${esc(x.er)}</div>` : x.de ? `<div class="m">original ${esc(x.de)}${x.para ? ' · toque para abrir a cópia' : ''}</div>` : ''}</button>`).join('') : '<div class="empty">Nenhuma cópia criada hoje.</div>';
     } else {
       $('lEye').textContent = 'SHOPEE'; $('lTitle').textContent = 'Devoluções e reembolsos';
-      $('lBody').innerHTML = dev.length ? dev.map((d, i) => { const h = d.pz ? Math.round((d.pz - Date.now()) / 36e5) : null; return `<button class="item" data-dev="${i}"><div class="t"><span>${esc(d.co || d.pe)}</span><span>${money(d.rv)}</span></div><div class="s">${h != null ? `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'VENCIDO' : h < 48 ? 'VENCE EM ' + h + ' H' : 'PRAZO ' + Math.round(h / 24) + ' DIAS'}</span>` : ''}${d.sr ? '<span class="tag w">SEM DEVOLVER</span>' : ''}${d.pp ? '<span class="tag g">PROPOSTA</span>' : ''}pedido ${esc(d.pe)}</div><div class="m">❓ ${esc(d.mo)}${d.tx ? ' — "' + esc(d.tx) + '"' : ''}</div></button>`; }).join('') : `<div class="empty">${D && D.devErr ? '⚠️ ' + esc(D.devErr) : '✅ Nenhuma devolução esperando a sua ação.'}</div>`;
+      $('lBody').innerHTML = dev.length ? dev.map((d, i) => { const h = d.pz ? Math.round((d.pz - Date.now()) / 36e5) : null; return `<button class="item" data-dev="${i}"><div class="t"><span>${esc(d.co || d.pe)}</span><span>${money(d.rv)}</span></div><div class="s">${h != null ? `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'VENCIDO' : h < 48 ? 'VENCE EM ' + h + ' H' : 'PRAZO ' + Math.round(h / 24) + ' DIAS'}</span>` : ''}${lgTag(d)}${d.sr ? '<span class="tag w">SEM DEVOLVER</span>' : ''}${d.pp ? '<span class="tag g">PROPOSTA</span>' : ''}pedido ${esc(d.pe)}</div><div class="m">❓ ${esc(d.mo)}${d.tx ? ' — "' + esc(d.tx) + '"' : ''}</div></button>`; }).join('') : `<div class="empty">${D && D.devErr ? '⚠️ ' + esc(D.devErr) : '✅ Nenhuma devolução esperando a sua ação.'}</div>`;
     }
     mostra('vList');
   }
@@ -369,6 +432,13 @@
   }
 
   // ---------- devolução ----------
+  // Central 5.10: status da logística reversa da devolução (Shopee)
+  function lgTag(x) { const l = x && x.lg; if (!l) return ''; const c = { ok: 'g', ida: '', esp: 'w', ruim: 'r' }[l.n] || ''; const curto = { ok: 'CHEGOU', ida: 'DESPACHADO', ruim: 'PROBLEMA NO ENVIO' }[l.n] || 'AGUARDANDO ENVIO'; return `<span class="tag ${c}" title="${esc(l.s)}">${l.e} ${curto}</span>`; }
+  function lgCard(x) {
+    const l = x && x.lg; if (!l) return '';
+    const quando = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+    return `<div class="card"><h3>🚚 LOGÍSTICA DA DEVOLUÇÃO</h3><p>${l.e} <b>${esc(l.s)}</b>${l.t ? ` <span style="color:#8ea6b8">· ${esc(quando(l.t))}</span>` : ''}</p>${l.tr || l.r ? `<p class="hint2">${l.tr ? esc(l.tr) : ''}${l.tr && l.r ? ' · ' : ''}${l.r ? 'rastreio ' + esc(l.r) : ''}</p>` : ''}${(l.ev || []).map((e) => `<p class="hint2">• ${e[0] ? esc(quando(e[0])) + ' — ' : ''}${esc(e[1])}</p>`).join('')}</div>`;
+  }
   const NOME = { ac: '✅ Aceitar o reembolso', pa: '💸 Reembolso parcial', di: '⚖️ Disputar (contestar)', ag: '📦 Aguardar a devolução', ap: '🤝 Aceitar a proposta do comprador', dd: '↩️ Desistir da disputa', de: '⏭️ Deixar para depois' };
   function dev(d) {
     atual = { tipo: 'dev', item: d };
@@ -386,20 +456,57 @@
         <div class="chips" style="margin:8px 0">${['Ofereça R$ 4,00 para comprar os parafusos; se não aceitar, aguarde a devolução.', 'Ofereça R$ 10,00 para ficar com o produto; se não aceitar, aguarde a devolução.', 'Aguarde a devolução do produto.'].map((x) => `<button class="chip" type="button" data-fx="${esc(x)}">${esc(x.length > 38 ? x.slice(0, 36) + '…' : x)}</button>`).join('')}</div>
         <label class="hint2" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="fSempre"> Fazer assim nas próximas devoluções com o mesmo problema</label>
         <button class="btn" data-a="fa" style="width:100%">🤖 Fazer isso</button></div>` : '';
+    // Central 5.10: tela nova da devolução (pedido, andamento, o que fazer, motivo, conversa, financeiro, sugestão)
+    const dt = (t) => (t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+    const fim = /^(ACCEPTED|REFUND_PAID|CLOSED|CANCELLED|JUDGING_FINISHED)$/.test(d.st || '');
+    const passo = fim ? 4 : 2;
+    const etapas = [['Solicitação', dt(d.cr)], ['Análise', d.up && d.up > d.cr ? dt(d.up) : ''], ['Aguardando ação', passo === 2 ? (d.up || d.cr ? ha(d.up || d.cr).replace(/^há/, 'Há') : '') : ''], ['Finalização', fim ? dt(d.up) : '']];
+    const linha = `<div class="dv-tl">${etapas.map((e, i) => `<div class="dv-st ${i < passo ? 'ok' : i === passo ? 'agora' : ''}"><i>${i < passo ? '✓' : i === passo ? '⏳' : ''}</i><b>${esc(e[0])}</b><small>${esc(e[1] || '')}</small></div>`).join('')}</div>`;
+    const it0 = (d.it || [])[0] || [];
+    const prod = it0[0] ? `<div class="dv-prod">${it0[3] ? `<img src="${esc(it0[3])}" alt="" loading="lazy">` : '<span class="dv-noimg">📦</span>'}<div><b>${esc(it0[0])}</b>${it0[2] ? `<small>SKU: ${esc(it0[2])}</small>` : ''}<small>Qtd: ${esc(it0[1] || 1)}${(d.it || []).length > 1 ? ` · +${d.it.length - 1} item(ns)` : ''}</small></div></div>` : '';
+    const oque = (d.pd || []).length ? d.pd.map((p) => esc(p)).join('<br>') : fim ? 'A devolução já foi concluída na Shopee.' : d.pp ? 'O comprador fez uma proposta e está esperando a sua resposta.' : 'O comprador solicitou a devolução do produto. Analise o motivo, converse se necessário e defina como proceder.';
+    const msgs = d.dk && d.dk.m ? d.dk.m : [];
+    const bolhas = (l, comLoja) => l.map((m) => `<div class="dv-b c"><span>${esc(m[1])}</span><small>${esc(m[0])}</small></div>`).join('') + (comLoja && d.dk && d.dk.rl ? `<div class="dv-b l"><span>${esc(d.dk.rl)}</span><small>Loja ✓✓</small></div>` : '');
+    const conversa = d.dk ? `${msgs.length > 2 ? `<div id="dvConvTudo" hidden>${bolhas(msgs.slice(0, -2), false)}</div>` : ''}${bolhas(msgs.slice(-2), true)}${msgs.length > 2 ? '<button class="dv-link" data-a="conv">💬 Ver conversa completa ›</button>' : ''}<p class="hint2">${esc(d.dk.f)}${d.dk.ca ? ' · há caso aberto no Duoke' : ''}</p>` : '<p class="hint2">Nenhuma mensagem deste cliente no Atendente Duoke.</p>';
+    const vp = +d.vp || +d.rv || 0;
+    const risco = d.sr ? (+d.rv || 0) + 0 : +d.rv || 0;
+    const fin = `<div class="dv-fin"><div><span>Valor do pedido</span><b>${money(vp)}</b></div><div><span>Valor em disputa</span><b class="lar">${money(d.rv)}</b></div><div><span>Risco de prejuízo</span><b class="ver">${money(risco)}</b></div>${d.sr ? `<p class="hint2">O comprador quer o reembolso sem devolver o produto${d.cu != null ? ` · custo do produto perdido: ${money(d.cu)}` : ''}.</p>` : '<p class="hint2">Se aceitar, o produto volta para você.</p>'}</div>`;
+    const mo = String(d.mo || '').toLowerCase();
+    const parc = Math.max(5, Math.round((+d.rv || 0) * 0.25));
+    let sug = /defeito|danific|quebr|falt|peça|peca|incomplet|funcion/.test(mo) ? `O motivo é plausível. Recomendo oferecer um reembolso parcial (ex.: ${money(parc)}) ou aceitar a devolução.`
+      : /desist|expectativa|tamanho|cor errada|mudou/.test(mo) ? 'Recomendo aceitar a devolução com o produto voltando: o prejuízo fica só no frete.'
+      : /não recebeu|nao recebeu/.test(mo) ? 'Confira o rastreio do envio: se consta entregue, dispute com a prova de entrega.'
+      : /errado|diferente/.test(mo) ? 'Compare o anúncio com o que foi enviado. Se o anúncio está certo, ofereça um parcial ou aceite com o produto voltando.'
+      : 'Leia a mensagem do comprador e, na dúvida, ofereça um reembolso parcial antes de aceitar.';
+    if (d.sr) sug += ` Atenção: ele quer o reembolso sem devolver${d.cu != null ? ` (você perde ${money(d.cu)} de custo)` : ''}.`;
+    const tem = (a) => (d.ac || []).includes(a);
+    const outros = (d.ac || []).filter((a) => !['ac', 'pa', 'di'].includes(a)).map((a) => `<button class="btn s" data-a="${a}">${NOME[a]}</button>`).join('');
     $('dBody').innerHTML = `
-      <div class="card"><h3>DEVOLUÇÃO · SHOPEE</h3><div class="big">${money(d.rv)}</div><p>📄 ${esc(d.sn)} · pedido ${esc(d.pe)}${d.co ? ' · 👤 ' + esc(d.co) : ''}</p>
-        ${d.sr ? '<p><span class="tag w">SEM DEVOLVER O PRODUTO</span> o comprador quer o reembolso sem mandar o produto de volta</p>' : ''}${d.pc ? '<p><span class="tag">DEVOLUÇÃO PARCIAL</span></p>' : ''}
-        ${d.cu != null ? `<p>📉 Se aceitar sem o produto voltar, você perde a Entrada: <b>${money(d.cu)}</b></p>` : ''}</div>
-      <div class="card"><h3>ITENS</h3>${itens}</div>
-      <div class="card"><h3>MOTIVO</h3><p>${esc(d.mo)}</p>${d.tx ? `<div class="bub c"><small>👤 Comprador</small>${esc(d.tx)}</div>` : ''}</div>
-      <div class="card"><h3>SITUAÇÃO</h3><p>📍 ${esc(d.stt)}</p>${prazo ? `<p>⏰ Prazo para responder: <b>${esc(prazo)}</b></p>` : ''}${(d.pd || []).map((p) => `<p>⚠️ ${esc(p)}</p>`).join('')}${d.pp ? '<p>🤝 O comprador fez uma proposta e está esperando a sua resposta.</p>' : ''}</div>
-      <div class="card"><h3>MENSAGENS NO DUOKE</h3>${dk}</div>
-      ${robo}${faca}${parcial}
-      <div class="acts">${btns}</div>`;
+      <div class="dv-top"><div><h2>Devolução</h2><p>Gerencie a solicitação e defina a melhor ação.</p></div><span class="dv-shp">🛍️ Shopee</span></div>
+      <div class="card dv-ped"><div class="dv-pl"><small>Pedido</small><b>#${esc(d.pe)} <button class="dv-copy" data-copiar="${esc(d.pe)}" aria-label="Copiar">⧉</button></b><div class="dv-val">${money(d.rv)}</div>${d.co ? `<small>👤 ${esc(d.co)}</small>` : ''}</div>${prod}</div>
+      <div class="card"><h3>ANDAMENTO DA DEVOLUÇÃO</h3>${linha}</div>
+      ${fim ? '' : `<div class="card dv-alerta"><b>⚠️ O que precisa ser feito?</b><p>${oque}</p>${prazo ? `<p class="hint2">⏰ Prazo para responder: <b>${esc(prazo)}</b></p>` : ''}</div>`}
+      ${d.lg ? lgCard(d) : ''}
+      <div class="card"><h3>💬 MOTIVO DA DEVOLUÇÃO</h3><span class="tag">${esc(d.mo || 'Sem motivo')}</span>${d.tx ? `<blockquote class="dv-q">“${esc(d.tx)}”</blockquote>` : ''}${d.sr ? '<p><span class="tag w">SEM DEVOLVER O PRODUTO</span></p>' : ''}${d.pc ? '<p><span class="tag">DEVOLUÇÃO PARCIAL</span></p>' : ''}</div>
+      <div class="card"><h3>💬 CONVERSA COM O COMPRADOR</h3>${conversa}</div>
+      <div class="card"><h3>🧾 RESUMO FINANCEIRO</h3>${fin}</div>
+      <div class="card dv-ia"><h3>✨ ANÁLISE DO GERENTE <span class="tag g">Sugestão</span></h3><p>${esc(sug)}</p></div>
+      ${robo}
+      <div class="dv-acts">
+        ${tem('ac') ? '<button class="btn ok" data-a="ac">✅ Aceitar devolução e reembolso</button>' : ''}
+        ${tem('pa') ? `<button class="btn dv-out" data-a="pa-abrir">% Oferecer reembolso parcial</button><div class="card" id="dvParcial" hidden><input class="f" id="fValor" inputmode="decimal" placeholder="Valor em R$ (menor que ${money(d.rv)})"><p class="hint2">Vai direto pela Shopee. O comprador fica com o produto e pode aceitar ou recusar.</p><button class="btn" data-a="pa" style="width:100%">💸 Mandar a proposta</button></div>` : ''}
+        ${tem('di') ? '<button class="btn w" data-a="di">⚖️ Disputar / contestar</button>' : ''}
+        ${faca ? '<button class="btn dv-out2" data-a="resp">💬 Responder comprador</button>' : ''}
+        <div id="dvFaca" ${faca ? 'hidden' : ''}>${faca}</div>
+        ${outros ? `<div class="dv-outros">${outros}</div>` : ''}
+      </div>`;
     mostra('vDet');
   }
   function acaoDev(a) {
     const d = atual.item, code = d.c;
+    if (a === 'pa-abrir') { const el = $('dvParcial'); if (el) { el.hidden = !el.hidden; if (!el.hidden) $('fValor').focus(); } return; }
+    if (a === 'resp') { const el = $('dvFaca'); if (el) { el.hidden = false; const t = $('fFaca'); if (t) { t.placeholder = 'Escreva o que o robô deve dizer ou fazer. Ex.: Peça uma foto do problema e ofereça R$ 5,00 de reembolso parcial.'; t.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } } return; }
+    if (a === 'conv') { const el = $('dvConvTudo'); if (el) el.hidden = !el.hidden; return; }
     if (a === 'ac') return confirma(`Aceitar o reembolso de ${money(d.rv)} da devolução ${d.sn} (pedido ${d.pe})?${d.sr ? '\n\nATENÇÃO: o comprador NÃO vai devolver o produto.' : ''}\n\nIsso é feito na Shopee agora.`, () => sendRaw({ action: 'dev', op: 'ac', code }));
     if (a === 'pa') {
       const v = +String(($('fValor') || {}).value || '').replace(/[^\d,\.]/g, '').replace(',', '.');
@@ -664,7 +771,7 @@
       const add = (u, tit, dir, sub, msg, fn, prazo, x) => out.push({ u, tit, dir, sub, msg, fn, ci, prazo: prazo || 0, nome: ct.nome, tp, mk: (x && x.mk) || '', venc: !!(x && x.venc) });
       for (const c of d.casos || []) { const m = mkDe(c); tp = m === 'reclamacao' ? 'rec' : 'atd'; add(m === 'reclamacao' ? 0 : 1, c.cl, c.dt, `${tagMk(c)}${c.ra ? '<span class="tag g">Rascunho pronto</span>' : ''}${c.hj ? '<span class="tag w">Hoje</span>' : ''}${esc(c.lj)}`, c.mo, () => caso(c), 0, { mk: m ? 'ml' : '' }); }
       tp = 'dev';
-      for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução – ' + (x.co || x.pe), money(x.rv), `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'Vencida' : h < 48 ? 'Vence em ' + Math.round(h) + ' h' : 'Prazo ' + Math.round(h / 24) + ' dias'}</span>`, x.mo, () => dev(x), x.pz, { mk: 'sp', venc: h <= 0 }); }
+      for (const x of d.dev || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 48 ? 0 : 1, 'Devolução – ' + (x.co || x.pe), money(x.rv), `${x.pz ? `<span class="tag ${h < 48 ? 'r' : ''}">${h <= 0 ? 'Vencida' : h < 48 ? 'Vence em ' + Math.round(h) + ' h' : 'Prazo ' + Math.round(h / 24) + ' dias'}</span>` : ''}${lgTag(x)}`, x.mo, () => dev(x), x.pz, { mk: 'sp', venc: h <= 0 }); }
       const a = d.atd || {};
       tp = 'atd';
       for (const x of a.duv || []) add(1, 'Dúvida do atendente', x.n > 1 ? x.n + ' conversas' : '', `${x.lj ? esc(x.lj) : ''}`, x.q, () => duvida(x));
@@ -827,6 +934,8 @@
     // cabeçalho da página
     let h = `<div class="hero"><span class="heroic">📋</span><div><h1>Resolver</h1><p>Central de pendências e ações. Veja o que precisa da sua atenção e resolva de forma rápida e simples.</p></div><span class="heroart" aria-hidden="true"><i>📋</i><b>✨</b></span></div>`;
     h += `<label class="busca m"><span>🔍</span><input id="buscaM" type="search" placeholder="Buscar pendências, pedidos, clientes…" value="${esc(BUSCA)}" autocomplete="off"></label>`;
+    { const fe = Object.values(feitosG()).filter((x) => contas().some((c) => c.id === x.c)).sort((a, b) => b.at - a.at).slice(0, 6);
+      if (fe.length) h += `<details class="card feitos"><summary><span>✅ <b>Resolvidas recentemente</b> <small>${fe.length}</small></span><i>›</i></summary>${fe.map((x) => `<div class="fe"><b>${esc(x.t)}</b><small>${esc(x.a)} · por ${esc(x.q || '—')} · ${esc(quando(x.at))}${multi ? ' · ' + esc(x.n || '') : ''}</small></div>`).join('')}</details>`; }
     if (pend.length) h += `<div class="card info"><h3>ENVIADO, ESPERANDO O COMPUTADOR</h3>${pend.slice(0, 5).map((p) => `<p>⏳ ${esc(p.t)} · ${esc(p.n)} · ${ha(p.at)}</p>`).join('')}</div>`;
     // busca: resultados de todas as subabas
     if (BUSCA.trim()) {
@@ -1178,7 +1287,7 @@
     const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
     const nm = msgsNaoLidas(); const s = $('sinoN'); if (s) { s.textContent = nm > 99 ? '99+' : nm; s.hidden = !nm; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.9 Online'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.10 Online'}`; }
   }
   function render() {
     REG = [];
@@ -1191,6 +1300,7 @@
   let DLINK = null;
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, [data-command]'); if (!el) return;
+    if (el.dataset.copiar) { try { navigator.clipboard.writeText(el.dataset.copiar); toast('📋 Copiado: ' + el.dataset.copiar); } catch (x) { /* sem permissão */ } return; }
     if (el.dataset.tab) { haptic(); mostra(el.dataset.tab); return render(); }
     if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
