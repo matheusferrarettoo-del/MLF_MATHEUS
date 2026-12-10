@@ -395,27 +395,44 @@
   const QUEM = { c: '👤 Cliente', l: '🏪 Loja', a: '🤖 Automática' };
   function caso(c) {
     atual = { tipo: 'caso', item: c };
-    const prods = (c.pr || []).map((p) => `<p>• ${esc(p[0] || '(produto)')}${p[1] ? ' — ' + esc(p[1]) : ''}${p[2] ? ' — SKU ' + esc(p[2]) : ''}${p[3] ? ' — x' + esc(p[3]) : ''}${p[4] ? ' <span style="color:#8ea6b8">(pedido ' + esc(p[4]) + ')</span>' : ''}</p>`).join('') || '<p>Nenhum pedido apareceu no painel do Duoke.</p>';
-    const conv = (c.cv || []).map((m) => `<div class="bub ${m[0]}"><small>${QUEM[m[0]] || ''}${m[1] ? ' · ' + esc(m[1]) : ''}</small>${esc(m[2])}</div>`).join('') || (c.um ? `<div class="bub c"><small>👤 Cliente</small>${esc(c.um)}</div>` : '<p>Sem mensagens.</p>');
-    const at = c.at ? `<p>${c.at[0] ? '✉️ O Atendente respondeu (enviado):' : '✉️ O Atendente sugeriu, mas NÃO enviou:'}</p><div class="bub l">${esc(c.at[1])}</div>` : '<p>✉️ O Atendente ainda não respondeu este cliente.</p>';
-    const rasc = c.ra ? `<div class="card" style="border-color:#1f9d6b"><h3>RASCUNHO PRONTO</h3><div class="bub l">${esc(c.ra)}</div>
-      <div class="acts" style="margin:10px 0 0"><button class="btn ok" data-a="enviar">✅ Enviar este rascunho ao cliente ${destino(c)}</button>
-      <textarea class="f" id="fAjuste" placeholder="O que mudar? Ex.: mais curta, sem prometer prazo"></textarea>
-      <div class="row2"><button class="btn s" data-a="ajuste">✍️ Ajustar com a IA</button><button class="btn s" data-a="cancelar">✖️ Descartar</button></div></div></div>` : '';
+    // Central 5.10: visual novo do caso (cabeçalho com situação, pedido recolhível, conversa em balões, resposta do atendente)
+    const mk = mkDe(c);
+    const iniciais2 = (t) => String(t || '?').replace(/[^A-Za-zÀ-ú0-9 ]/g, ' ').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || '?';
+    const prods = (c.pr || []).map((p) => `<div class="cs-prod"><span class="cs-pi">📦</span><div><b>${esc(p[0] || '(produto)')}</b><small>${[p[1], p[2] ? 'SKU ' + p[2] : '', p[3] ? 'x' + p[3] : '', p[4] ? 'pedido ' + p[4] : ''].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('');
+    const cv = c.cv || [];
+    const balao = (m) => {
+      const q = m[0];
+      const quem = q === 'c' ? `Cliente · ${esc(c.cl)}` : q === 'l' ? 'Loja' : 'Atendente · Duoke';
+      return `<div class="cs-m ${q}">${q !== 'l' ? `<span class="cs-av ${q}">${q === 'c' ? esc(iniciais2(c.cl)) : '🎧'}</span>` : ''}<div class="cs-bb"><div class="cs-mh"><b>${quem}</b><small>${esc(m[1] || '')}${q === 'l' ? ' ✓✓' : ''}</small></div>${esc(m[2])}</div></div>`;
+    };
+    const conv = cv.length ? cv.map(balao).join('') : c.um ? balao(['c', '', c.um]) : '<p class="hint2">Sem mensagens.</p>';
+    const enviada = c.at && c.at[0];
+    const at = c.at ? `<div class="cs-resp"><p>${esc(c.at[1])}</p><button class="cs-cp" data-copiar="${esc(c.at[1])}" aria-label="Copiar">⧉</button></div>` : '<p class="hint2">O Atendente ainda não respondeu este cliente.</p>';
+    const rasc = c.ra ? `<div class="card cs-card cs-ra"><div class="cs-ch"><span class="cs-ic g">📝</span><h4>Rascunho pronto</h4><span class="tag g">Pronto para enviar</span></div><div class="cs-resp"><p>${esc(c.ra)}</p></div>
+      <button class="btn ok" data-a="enviar" style="width:100%;margin-top:8px">✅ Enviar este rascunho ao cliente ${destino(c)}</button>
+      <textarea class="f" id="fAjuste" placeholder="O que mudar? Ex.: mais curta, sem prometer prazo" style="margin-top:8px"></textarea>
+      <div class="row2"><button class="btn s" data-a="ajuste">✍️ Ajustar com a IA</button><button class="btn s" data-a="cancelar">✖️ Descartar</button></div></div>` : '';
+    const lim = mk === 'pergunta' ? 2000 : mk ? 350 : 600;
     $('dBody').innerHTML = `
-      <div class="card"><h3>${mkDe(c) ? esc(MK[mkDe(c)] || 'MERCADO LIVRE') : 'CASO · ATENDENTE DUOKE'}</h3>${mkDe(c) && extAntigaMl() ? '<p>⚠️ Atualize a extensão MLF BRASIL para a 5.90.1 ou mais nova e toque em "Atualizar dados": a versão que montou esta lista ainda manda a resposta pelo Duoke, não pelo Mercado Livre.</p>' : ''}<div class="big">${esc(c.cl)}</div><p>🏪 ${esc(c.lj)}${c.dt ? ' · ' + esc(c.dt) : ''}</p><p>⚠️ <b>Por que veio para você:</b> ${esc(c.mo)}</p></div>
-      <div class="card"><h3>PEDIDO</h3>${prods}</div>
-      <div class="card"><h3>CONVERSA</h3>${conv}</div>
-      <div class="card"><h3>RESPOSTA DO ATENDENTE</h3>${at}</div>
+      <div class="card cs-head">
+        <div class="cs-hr"><span class="cs-kind">${mk ? esc(MK[mk] || 'MERCADO LIVRE') : 'CASO · ATENDENTE DUOKE'}</span><span class="cs-sts">${c.ra ? '✍️ Rascunho pronto' : '🕒 Em atendimento'}</span></div>
+        <div class="cs-who"><span class="cs-av big">${esc(iniciais2(c.cl))}</span><div><h2>${esc(c.cl)}</h2><small>${esc(c.lj || '')}${c.dt ? ' · Última atividade: ' + esc(c.dt) : ''}</small></div></div>
+        ${c.mo ? `<div class="cs-why">⚠️ <span><b>Por que veio para você:</b> ${esc(c.mo)}</span></div>` : ''}
+        ${mk && extAntigaMl() ? '<p class="hint2">⚠️ Atualize a extensão MLF BRASIL para a 5.90.1 ou mais nova e toque em "Atualizar dados": a versão que montou esta lista ainda manda a resposta pelo Duoke, não pelo Mercado Livre.</p>' : ''}
+      </div>
+      <details class="card cs-card" ${prods ? '' : ''}><summary class="cs-ch"><span class="cs-ic b">🛍️</span><h4>Pedido</h4><i class="cs-chev">›</i></summary>${prods || '<p class="hint2" style="margin-top:8px">Nenhum pedido específico no painel do Duoke.</p>'}</details>
+      <details class="card cs-card" open><summary class="cs-ch"><span class="cs-ic b">💬</span><h4>Conversa</h4>${cv.length ? `<span class="tag">${cv.length} mensage${cv.length === 1 ? 'm' : 'ns'}</span>` : ''}<i class="cs-chev">›</i></summary><div class="cs-conv">${conv}</div></details>
+      <div class="card cs-card"><div class="cs-ch"><span class="cs-ic g">✨</span><h4>Resposta do atendente</h4>${c.at ? `<span class="tag ${enviada ? '' : 'g'}">${enviada ? '✓ Enviada' : '✓ Pronta para enviar'}</span>` : ''}</div>${at}${c.at && !enviada ? '<p class="hint2">O Atendente sugeriu, mas não enviou.</p>' : ''}</div>
       ${rasc}
-      <div class="card"><h3>COMO RESOLVER?</h3>
-        <textarea class="f" id="fComo" maxlength="1200" placeholder="Ex.: pede desculpa e diz que vamos reenviar a peça em até 5 dias úteis"></textarea>
-        <p class="hint2">"IA escreve" monta a mensagem com a sua orientação e manda o rascunho no chat para você conferir e enviar (o caso sai da lista depois do envio). "Enviar exatamente" manda o seu texto direto ao cliente ${mkDe(c) ? 'no Mercado Livre (sem links, telefone ou e-mail; até ' + (mkDe(c) === 'pergunta' ? '2.000' : '350') + ' caracteres)' : 'pelo Duoke (até 600 caracteres)'}.</p>
-        <div class="acts" style="margin:6px 0 0">
-          <div class="row2"><button class="btn" data-a="como">🤖 IA escreve com isso</button><button class="btn w" data-a="texto">📨 Enviar exatamente</button></div>
-          <button class="btn s" data-a="sug">💡 Sugira uma resposta (sem orientação)</button>
-          ${podeManual(c) ? `<button class="btn ${c.mn ? 'ok' : 's'}" data-a="manual">📘 Enviar manual de montagem${c.mn ? '' : ' (se houver)'}</button>` : ''}
-          <button class="btn s" data-a="ok">✔️ Já resolvi (tirar da lista)</button>
+      <div class="card cs-card"><div class="cs-ch"><h4>Como resolver?</h4></div>
+        <div class="cs-in"><textarea class="f" id="fComo" maxlength="1200" rows="2" placeholder="Escreva uma resposta para o cliente ou diga como resolver…"></textarea><button class="cs-send" data-a="texto" aria-label="Enviar exatamente">➤</button></div>
+        <p class="hint2">➤ manda o texto exatamente como está ${mk ? 'no Mercado Livre (sem links; até ' + lim.toLocaleString('pt-BR') + ' caracteres)' : 'pelo Duoke (até 600 caracteres)'} · "IA escreve" monta a mensagem com a sua orientação e manda o rascunho no chat para conferir.</p>
+        <div class="cs-acts">
+          <button class="btn" data-a="como">🤖 IA escreve com isso</button>
+          <button class="btn w" data-a="texto">📨 Enviar exatamente</button>
+          <button class="btn cs-sug" data-a="sug">💡 Sugerir outra resposta<small>(sem orientação)</small></button>
+          <button class="btn cs-ok" data-a="ok">✔️ Já resolvi<small>(tirar da lista)</small></button>
+          ${podeManual(c) ? `<button class="btn ${c.mn ? 'ok' : 's'} cs-full" data-a="manual">📘 Enviar manual de montagem${c.mn ? '' : ' (se houver)'}</button>` : ''}
         </div></div>`;
     mostra('vDet');
   }
