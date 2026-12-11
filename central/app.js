@@ -943,8 +943,15 @@
     const quem = () => { const s0 = lsG(); return MODO === 'fb' && s0 ? `<p class="hint2">Conectado como ${esc(s0.email || '')} · <button class="textbtn" data-fb="sair">sair</button></p>` : ''; };
     if (!cs.length) { $('vInicio').innerHTML = h + vazio(MODO === 'fb' ? 'Nenhuma conta mandou dados ainda. Atualize a extensão MLF BRASIL para a 5.96.0 em cada computador: em até 10 minutos as contas aparecem aqui.' : 'Sem dados: entre com o login acima ou abra pelo botão "🖥️ Abrir Central MLF" do robô.') + quem(); return; }
     // números de hoje (todas as contas)
-    let mv = 0, mt = 0, so = 0, sr = 0, ac = 0, ag = 0, spd = '';
-    for (const ct of cs) { const r = (ct.D && ct.D.rs) || {}; if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; } if (r.sp) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; } if (r.ads) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; } }
+    let mv = 0, mt = 0, so = 0, sr = 0, ac = 0, ag = 0, spd = '', vA = 0, pA = 0, temA = false, adsH = false;
+    const hojeK = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    for (const ct of cs) {
+      const r = (ct.D && ct.D.rs) || {};
+      if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; if (r.ml.ta != null) { vA += +r.ml.ta || 0; pA += +r.ml.va || 0; } }
+      // Central 5.12: só soma a Shopee se o número for de HOJE (extensão antiga mandava o último dia fechado = ontem)
+      if (r.sp && (r.sp.tr || r.sp.d === hojeK)) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; if (r.sp.ra != null) { vA += +r.sp.ra || 0; pA += +r.sp.oa || 0; temA = true; } }
+      if (r.ads && r.ads.h) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; adsH = true; }
+    }
     const dias = porDia(cs), ks = Object.keys(dias).sort(), dOnt = ks.length >= 2 ? dias[ks[ks.length - 2]] : null;
     const vendas = mt + sr, pedidos = mv + so;
     // Central 5.11: PAINEL EXECUTIVO
@@ -958,11 +965,11 @@
     cs.forEach((ct, ci) => { const sd = (ct.D || {}).sd || {}; for (const y of (sd.it || []).filter((z) => z.n >= 2)) alertas.push(['🛑', y.t, reg(() => { usarConta(ci); mostra('vRobos'); render(); }, ci)]); if (MODO === 'fb' && !online(ct)) alertas.push(['📴', `${ct.nome}: sem sinal ${ha(ct.at)}`, '']); });
     const ern = errosDe().filter((e) => !e.l).length; if (ern) alertas.push(['⚠️', `${ern} erro(s) não lido(s) dos robôs`, 'data-tab="vErros"']);
     h += `<div class="kpis ex">
-      <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas do dia</small><b>${money0(vendas)}</b>${dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
-      <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos recebidos</small><b>${pedidos}</b>${dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
+      <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas do dia</small><b>${money0(vendas)}</b>${temA ? varTxt(varPct(vendas, vA), 'vs ontem até agora') : dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
+      <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos recebidos</small><b>${pedidos}</b>${temA ? varTxt(varPct(pedidos, pA), 'vs ontem até agora') : dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
       <button class="kpi t" data-tab="vCresc"><div class="ic">${IC.chart}</div><small>Faturamento${mesNm ? ' de ' + esc(mesNm) : ' do mês'}</small><b>${fatM ? money0(fatM) : '—'}</b><span>${metaM ? Math.round(fatM / metaM * 100) + '% da meta de ' + money0(metaM) : 'Shopee · defina a meta em Crescer'}</span><i class="go">${IC.chev}</i></button>
       <div class="kpi g"><div class="ic">${IC.dollar}</div><small>Lucro estimado (hoje)</small><b>${lucro != null ? money0(lucro) : '—'}</b><span>${marg != null ? `margem do mês depois dos Ads: ${Math.round(marg * 100)}%` : 'sem lucro do mês ainda (Crescer → meta)'}</span></div>
-      <div class="kpi r"><div class="ic">${IC.target}</div><small>Investimento em Ads (hoje)</small><b>${ac ? money0(ac) : '—'}</b><span>${ac ? `ROAS ${(ag / ac).toFixed(1).replace('.', ',')} · ${money0(ag)} em vendas` : 'Shopee Ads sem rodada hoje'}</span></div>
+      <div class="kpi r"><div class="ic">${IC.target}</div><small>Investimento em Ads (hoje)</small><b>${ac ? money0(ac) : '—'}</b><span>${ac ? `ROAS ${(ag / ac).toFixed(1).replace('.', ',')} · ${money0(ag)} em vendas` : adsH ? 'nenhum gasto hoje ainda' : 'atualize a extensão (6.9.24) para ver o Ads de hoje'}</span></div>
       <button class="kpi b" ${pend ? reg(() => lista('ped'), CX) : 'data-info="1"'}><div class="ic">${IC.print}</div><small>Pedidos pendentes</small><b>${pend}</b><span>${pend ? `Shopee esperando envio · ${etq} etiqueta(s) por imprimir` : 'nenhum pedido esperando envio'}</span>${pend ? `<i class="go">${IC.chev}</i>` : ''}</button></div>`;
     h += `<div class="card alertas"><div class="cardhead"><h4>🚨 Alertas importantes${alertas.length ? ` (${alertas.length})` : ''}</h4></div>${alertas.length ? alertas.slice(0, 8).map(([e, t, at]) => `<button class="alrow" ${at || 'data-info="1"'}><span>${e}</span><b>${esc(t)}</b>${at ? `<i>${IC.chev}</i>` : ''}</button>`).join('') + (alertas.length > 8 ? `<small>… e mais ${alertas.length - 8}</small>` : '') : '<p>🟢 Nada urgente agora.</p>'}</div>`;
     h += `<div class="ex2"><button class="need" data-tab="vResolver"><span class="n">✅</span><span><b>${apr.length} aprovação(ões)</b><small>preços, campanhas, orçamentos, publicações, fiscal</small></span><b>${IC.chev}</b></button><button class="need" data-tab="vAtend"><span class="n">🎧</span><span><b>${atd.length} atendimento(s)</b><small>${atd.filter((x) => x.tp === 'dev' || x.tp === 'rec').length} devolução(ões)/reclamação(ões)</small></span><b>${IC.chev}</b></button></div>`;
