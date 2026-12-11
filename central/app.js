@@ -1280,6 +1280,12 @@
       <button class="mini" data-tab="vResolver"><i>${IC.clip}</i><span><small>Aguardando autorização</small><b>${aguard}</b></span></button></div>`;
     // emergência
     h += `<div class="card emg"><h3>🚨 EMERGÊNCIA</h3><div class="row2"><button class="btn ${rb.mlk ? 'ok' : 'r'}" data-emg="mlk:${rb.mlk ? 'religar' : 'parar'}">${rb.mlk ? '▶ Religar Mercado Livre' : '⏹ Parar Mercado Livre'}</button><button class="btn ${rb.spk ? 'ok' : 'r'}" data-emg="spk:${rb.spk ? '0' : '1'}">${rb.spk ? '▶ Retomar Shopee' : '⛔ Parar Shopee'}</button></div><p class="hint2">Parar ML desliga todas as rotinas do Mercado Livre e pausa as cópias. Parar Shopee trava todas as alterações na Shopee até você retomar.</p></div>`;
+    // v5.12: Gerente orquestrador (fila central com prioridade)
+    if (rb.oq) { const o = rb.oq, AC = { rodar: '▶', repetir: '🔁', duplicar: '📑' };
+      h += `<div class="card orq"><div class="rbh"><span class="rbd ${o.o ? 'g' : ''}"></span><b>🧠 Gerente orquestrador</b><button class="sw ${o.o ? 'on' : ''}" data-au="orquestrador" data-on="${o.o}" aria-label="${o.o ? 'Pausar' : 'Ligar'}"><i></i></button></div>
+        <small class="rbdesc">Um robô por vez em cada loja, por prioridade. Repete quem falhou. Tempo livre ${o.d ? 'vira duplicação de anúncios' : 'fica parado (duplicar no tempo livre está desligado)'}.</small>
+        <div class="rbk"><span><small>Trabalhando agora</small><b>${o.ag ? esc(o.ag.n) : o.o ? 'ninguém (livre)' : '—'}</b></span><span><small>Próximo</small><b>${o.px && o.px[0] ? esc(o.px[0].n) : '—'}</b></span><span><small>Tempo livre hoje</small><b>${o.oc} min</b></span></div>
+        ${(o.lg || []).length ? `<div class="orql">${o.lg.map((x) => `<p>${AC[x.a] || '•'} <b>${esc(ha(x.at))}</b> ${esc(x.j)} — ${esc(x.m)}</p>`).join('')}</div>` : ''}</div>`; }
     if (!novo) h += `<p class="hint2">Última e próxima execução e os erros por robô aparecem depois que a extensão deste computador for atualizada (6.9.24).</p>`;
     // lista
     const filt = l.filter((a) => (!RB_F || (RB_F === 'on' ? a.o : RB_F === 'off' ? !a.o : a.e)));
