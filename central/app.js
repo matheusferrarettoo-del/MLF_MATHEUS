@@ -1251,6 +1251,15 @@
     }
     const rb = d.rb || { it: [] };
     h += `<button class="need" data-tab="vRobos"><span class="n">🤖</span><span><b>Robôs e emergência</b><small>${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados${rb.spk || rb.mlk ? ' · ⛔ emergência ativa' : ''}</small></span><b>${IC.chev}</b></button>`;
+    // Central 5.12: checagem de autonomia (o que falta para o sistema rodar sozinho)
+    const ck = d.ck;
+    if (ck) {
+      const IC = { 1: '✅', 2: '⚠️', 3: '❌' }, ruins = (ck.i || []).filter((x) => x.s > 1).sort((a, b) => b.s - a.s);
+      h += sec(`CHECAGEM DE AUTONOMIA · ${esc(ha(ck.at))}`) + `<div class="card ck"><div class="ckk"><span class="g"><b>${ck.c.ok}</b><small>ok</small></span><span class="a"><b>${ck.c.aviso}</b><small>avisos</small></span><span class="r"><b>${ck.c.falha}</b><small>falhas</small></span></div>
+        ${ruins.length ? ruins.map((x) => `<div class="ckl s${x.s}"><b>${IC[x.s]} ${esc(x.n)}</b><small>${esc(x.m)}</small>${x.c ? `<em>→ ${esc(x.c)}</em>` : ''}</div>`).join('') : '<p>Tudo certo: o sistema tem o que precisa para rodar sozinho.</p>'}
+        <details><summary>Itens ok (${ck.c.ok})</summary><p class="hint2">${(ck.i || []).filter((x) => x.s === 1).map((x) => esc(x.n)).join(' · ')}</p></details>
+        <button class="btn s" data-command="checagem de autonomia">🩺 Checar agora</button></div>`;
+    }
     // ações rápidas
     const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico']].filter(Boolean);
     h += sec('AÇÕES RÁPIDAS') + `<div class="qa">${qa.map(([k, t]) => `<button class="btn s" data-qa="${k}">${t}</button>`).join('')}<button class="btn s" data-command="painel">▦ Painel no chat</button></div>`;
