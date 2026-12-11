@@ -30,12 +30,12 @@ header{position:sticky;top:0;z-index:15;height:64px;display:flex;align-items:cen
 .avatar{width:36px;height:36px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex:none}
 
 /* navegação: barra embaixo no celular, trilho lateral em tela larga */
-#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(7,1fr);background:rgba(11,28,45,.97);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
+#tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(8,1fr);background:rgba(11,28,45,.97);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
 #tabbar button{border:0;background:none;color:var(--muted);font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;position:relative}
 #tabbar button i{font-style:normal;font-size:21px;line-height:1;display:grid;place-items:center}
 #tabbar button.on{color:#fff;background:rgba(37,99,235,.22)}
 #tabbar button.on i{color:var(--blue2)}
-#resN,#erN{position:absolute;top:2px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:10px;font-size:9px;padding:1px 6px;font-weight:700}
+#resN,#erN,#rbN,#atN{position:absolute;top:2px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:10px;font-size:9px;padding:1px 6px;font-weight:700}
 @media(min-width:900px){
   .app{max-width:none;margin:0 0 0 92px;padding:0 28px 30px}
   header{margin:0 -28px;padding:0 28px}
@@ -187,7 +187,7 @@ header .busca{flex:0 1 420px;margin:0 auto}
   #tabbar button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:14px;font-weight:600;color:rgba(255,255,255,.88);border-radius:14px}
   #tabbar button.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
   #tabbar button i.e{font-size:24px}
-  #resN,#erN{position:static;margin-left:auto;font-size:10.5px;padding:2px 7px}
+  #resN,#erN,#rbN,#atN{position:static;margin-left:auto;font-size:10.5px;padding:2px 7px}
   header .brand{visibility:hidden}
 }
 #tabbar .navbrand{display:none}
@@ -309,7 +309,7 @@ html:not(.light) .pill.u0{background:rgba(239,68,68,.2);color:#fca5a5}html:not(.
 html:not(.light) .live{color:#86efac}
 
 /* Central 5.8 — Mensagens */
-.bell b[hidden],#resN[hidden],#erN[hidden]{display:none!important}
+.bell b[hidden],#resN[hidden],#erN[hidden],#rbN[hidden],#atN[hidden]{display:none!important}
 .msg{width:100%;display:flex;align-items:flex-start;gap:12px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);text-align:left;padding:13px;margin-bottom:8px;box-shadow:0 2px 10px rgba(15,40,70,.05);position:relative}
 .msg .pic{width:42px;height:42px;font-size:21px;background:#eff6ff}
 .msg.nova{border-color:rgba(37,99,235,.35);background:linear-gradient(90deg,#eef4ff,var(--card) 70%)}
@@ -346,7 +346,7 @@ html:not(.light) .msg.nova{background:linear-gradient(90deg,rgba(37,99,235,.18),
 .gmeta{display:block;width:100%;text-align:left;font:inherit;color:inherit}
 .fl{display:grid;gap:4px;margin-top:10px;font-size:13px;font-weight:600}.fl input{padding:10px 12px;border-radius:10px;border:1px solid var(--line);font:inherit;background:transparent;color:inherit}
 @media (max-width:420px){.g4,.ggrp{grid-template-columns:1fr 1fr}#tabbar button{font-size:9.5px}}
-/* Central 5.10: devolução no visual novo + resolvidas */
+/* Central 5.11: devolução no visual novo + resolvidas */
 .dv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:2px 2px 12px}
 .dv-top h2{margin:0;font-size:22px;font-weight:800;color:var(--text)}.dv-top p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
 .dv-shp{background:#ee4d2d;color:#fff;font-weight:800;font-size:12px;border-radius:10px;padding:6px 10px;white-space:nowrap}
@@ -383,7 +383,7 @@ html.light .dv-st i{background:#fff}html.light .dv-st.ok i{background:#16a34a}ht
 .feitos summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;font-size:13px;color:var(--text)}
 .feitos summary::-webkit-details-marker{display:none}.feitos summary small{background:#16a34a;color:#fff;border-radius:999px;padding:1px 7px;margin-left:4px;font-size:10.5px}
 .feitos .fe{padding:7px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--text)}.feitos .fe small{display:block;color:var(--muted);font-size:11px}
-/* Central 5.10: caso do Atendente Duoke no visual novo */
+/* Central 5.11: caso do Atendente Duoke no visual novo */
 .cs-head{padding:14px}
 .cs-hr{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cs-kind{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:#7c3aed;background:rgba(124,58,237,.12);border-radius:999px;padding:4px 10px}
@@ -424,7 +424,7 @@ details>summary.cs-ch{cursor:pointer}details>summary.cs-ch::-webkit-details-mark
 .btn.cs-ok{background:rgba(22,163,74,.12)!important;border:1.5px solid rgba(22,163,74,.45);color:#15803d!important}
 html:not(.light) .btn.cs-ok{color:#86efac!important}html:not(.light) .cs-why b{color:#fbbf24}html:not(.light) .cs-why{color:#fcd34d}
 .cs-ra{border-color:rgba(22,163,74,.45)}
-/* Central 5.10: proposta completa de anúncio */
+/* Central 5.11: proposta completa de anúncio */
 .pp-head{padding:14px}.pp-ht{display:flex;gap:10px;align-items:flex-start}.pp-ht>div{flex:1}
 .pp-ht h2{margin:0;font-size:17px;font-weight:800;color:var(--text)}.pp-ht small{color:var(--muted);font-size:11.5px}
 .pp-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:rgba(124,58,237,.12);font-size:17px;flex:none}
@@ -454,18 +454,49 @@ html:not(.light) .pp-box.new{color:#86efac}html:not(.light) .pp-chip{color:#c4b5
 .pp-sum>div{border-radius:14px;padding:10px 12px;background:var(--card);border:1px solid var(--line)}
 .pp-sum b{display:block;font-size:19px;font-weight:800;color:var(--text)}.pp-sum small{font-size:11px;color:var(--muted)}
 .pp-sum .g{background:rgba(22,163,74,.08)}.pp-sum .g b{color:#16a34a}.pp-sum .v{background:rgba(124,58,237,.08)}.pp-sum .v b{color:#7c3aed}
-/* Central 5.10: modelos de comando */
+/* Central 5.11: modelos de comando */
 .mdl{padding:10px 12px}.mdl summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;font-size:13.5px;color:var(--text)}
 .mdl summary::-webkit-details-marker{display:none}.mdl summary small{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:11px;color:var(--muted)}
 .mdl-i{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card2);border-radius:12px;padding:9px 11px;margin-top:8px;cursor:pointer;color:var(--text);font:inherit}
 .mdl-i span{display:block;font-size:13px;font-weight:600}.mdl-i small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .mdl-i:active{transform:scale(.99)}html.light .mdl-i{background:#f6f9ff}
+
+/* Central 5.11: painel executivo, aprovações, robôs */
+@media (max-width:760px){#tabbar button{font-size:9.5px}#tabbar i.e{font-size:19px}}
+.kpis.ex{grid-template-columns:repeat(2,1fr)}
+@media (min-width:900px){.kpis.ex{grid-template-columns:repeat(3,1fr)}}
+.kpis.ex .kpi{text-align:left;position:relative}
+.card.alertas .alrow{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.card.alertas .alrow:first-of-type{border-top:0}
+.card.alertas .alrow b{flex:1;font-weight:600;font-size:13.5px}
+.card.alertas .alrow i{font-style:normal;opacity:.6}
+.ex2{display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0}
+@media (min-width:700px){.ex2{grid-template-columns:1fr 1fr}}
+.rb4{grid-template-columns:repeat(2,1fr)!important}
+@media (min-width:700px){.rb4{grid-template-columns:repeat(4,1fr)!important}}
+.rb4 .mini{cursor:pointer;font:inherit;color:inherit;text-align:left}
+.rb4 .mini.sel{outline:2px solid var(--blue2,#3b82f6)}
+.rb4 .mini.r{border-color:rgba(239,68,68,.45)}
+.card.emg{border-color:rgba(239,68,68,.35)}
+.rbc .rbh{display:flex;gap:8px;align-items:center}
+.rbc .rbh b{flex:1;font-size:14px}
+.rbc .rbh .sw{width:auto;padding:0;margin:0;background:none;border:0}
+.rbd{width:10px;height:10px;border-radius:50%;background:#94a3b8;flex:none}.rbd.g{background:#22c55e}.rbd.r{background:#ef4444}
+.rbc.off{opacity:.75}.rbc.err{border-color:rgba(239,68,68,.45)}
+.rbdesc{display:block;color:var(--muted);margin:4px 0 0 18px;font-size:12px}
+.rbk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.rbk span{background:rgba(148,163,184,.1);border-radius:10px;padding:6px 8px}
+.rbk small{display:block;color:var(--muted);font-size:11px}.rbk b{font-size:13px}
+.sw.on i{background:var(--ok,#22c55e)!important}
+.rberr{color:#ef4444;font-size:12.5px;margin-top:8px}
 </style>
 </head>
 <body><div class="app">
-<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><label class="busca"><span>🔍</span><input id="busca" type="search" placeholder="Buscar pendências, pedidos, clientes…" autocomplete="off"><kbd>Ctrl + K</kbd></label><div class="live" id="statusText"><i></i>Central 5.10 Online</div><button class="bell" id="sino" data-tab="vMsgs" aria-label="Mensagens"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><button class="tema" id="temaBt" data-tema="1" aria-label="Trocar tema">☾</button><div class="avatar" id="avatar">MF</div></header>
+<header><div class="brand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><label class="busca"><span>🔍</span><input id="busca" type="search" placeholder="Buscar pendências, pedidos, clientes…" autocomplete="off"><kbd>Ctrl + K</kbd></label><div class="live" id="statusText"><i></i>Central 5.11 Online</div><button class="bell" id="sino" data-tab="vMsgs" aria-label="Mensagens"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="sinoN" hidden>0</b></button><button class="tema" id="temaBt" data-tema="1" aria-label="Trocar tema">☾</button><div class="avatar" id="avatar">MF</div></header>
 <main id="vInicio" class="view on"></main>
 <main id="vResolver" class="view"></main>
+<main id="vRobos" class="view"></main>
+<main id="vAtend" class="view"></main>
 <main id="vLojas" class="view"></main>
 <main id="vCresc" class="view"></main>
 <main id="vAgenda" class="view"></main>
@@ -474,8 +505,8 @@ html:not(.light) .pp-box.new{color:#86efac}html:not(.light) .pp-chip{color:#c4b5
 <main id="vMsgs" class="view"></main>
 <main id="vList" class="view"><button class="back" data-back>‹ Voltar</button><div class="head"><div><div class="eyebrow" id="lEye"></div><h2 id="lTitle"></h2></div></div><div class="list" id="lBody"></div></main>
 <main id="vDet" class="view"><button class="back" data-back>‹ Voltar</button><div id="dBody"></div></main>
-<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.10 · ao vivo pelo seu Firebase</span></footer>
+<footer><div class="footer-mark">MLF BRASIL</div><span>Central 5.11 · ao vivo pelo seu Firebase</span></footer>
 </div>
-<nav id="tabbar"><div class="navbrand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><button data-tab="vInicio" class="on"><i class="e">🏠</i>Início</button><button data-tab="vResolver"><i class="e">✅</i>Resolver<span id="resN" hidden>0</span></button><button data-tab="vLojas"><i class="e">🏪</i>Lojas</button><button data-tab="vCresc"><i class="e">📈</i>Crescer</button><button data-tab="vAgenda"><i class="e">📅</i>Agenda</button><button data-tab="vErros"><i class="e">⚠️</i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i class="e">🤖</i>Controle</button></nav>
+<nav id="tabbar"><div class="navbrand"><div class="logo">MLF</div><div><strong>MLF BRASIL</strong><small>CENTRAL REMOTA</small></div></div><button data-tab="vInicio" class="on"><i class="e">🏠</i>Painel</button><button data-tab="vResolver"><i class="e">✅</i>Aprovar<span id="resN" hidden>0</span></button><button data-tab="vRobos"><i class="e">🤖</i>Robôs<span id="rbN" hidden>0</span></button><button data-tab="vAtend"><i class="e">🎧</i>Atender<span id="atN" hidden>0</span></button><button data-tab="vCresc"><i class="e">📈</i>Crescer</button><button data-tab="vAgenda"><i class="e">📅</i>Agenda</button><button data-tab="vErros"><i class="e">⚠️</i>Erros<span id="erN" hidden>0</span></button><button data-tab="vControle"><i class="e">🎛️</i>Controle</button></nav>
 <div id="toast" role="status"></div>
-<script src="app.js?v=6923"></script></body></html>
+<script src="app.js?v=6924"></script></body></html>

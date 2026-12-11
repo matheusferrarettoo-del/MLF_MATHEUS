@@ -252,7 +252,7 @@
   }
 
   // ---------- navegação: 4 abas + listas e detalhes ----------
-  const TABS = ['vInicio', 'vResolver', 'vLojas', 'vCresc', 'vAgenda', 'vErros', 'vControle', 'vMsgs'];
+  const TABS = ['vInicio', 'vResolver', 'vRobos', 'vAtend', 'vLojas', 'vCresc', 'vAgenda', 'vErros', 'vControle', 'vMsgs'];
   const views = [...TABS, 'vList', 'vDet'];
   let ABA = 'vInicio';
   let pilha = [ABA];
@@ -613,14 +613,41 @@
       <div class="card"><h3>RECOMENDAÇÃO</h3><p>${esc(x.r || '—')}</p>${x.b ? `<p>⛔ Bloqueada: ${esc(x.b)}</p>` : ''}</div>
       <div class="acts">${x.b ? '' : '<button class="btn ok" data-a="pa">✅ Aprovar estratégia</button>'}<button class="btn s" data-a="pr">✖️ Rejeitar</button></div>`);
   }
+  // Central 5.11: resumo do impacto mostrado ANTES de confirmar uma aprovação
+  const imp = (l) => { const x = l.filter(Boolean); return x.length ? '\n\n📊 RESUMO DO IMPACTO\n' + x.map((t) => '• ' + t).join('\n') : ''; };
+  function impMlp(x) {
+    const it = x.it || []; const dif = it.reduce((t, y) => t + ((+y.para || 0) - (+y.de || 0)), 0);
+    const pcs = it.filter((y) => +y.de > 0).map((y) => (y.para - y.de) / y.de * 100); const md = pcs.length ? pcs.reduce((a, b) => a + b, 0) / pcs.length : null;
+    return imp([`${x.n} anúncio(s) do Mercado Livre com preço novo`, md != null ? `variação média ${md >= 0 ? '+' : ''}${md.toFixed(1).replace('.', ',')}% (${it.length} conferidos)` : '', it.length ? `soma das diferenças por unidade: ${dif >= 0 ? '+' : ''}${money(dif)}` : '', 'líquido sempre igual ou maior que a Entrada do SKU; o frete não muda']);
+  }
+  function adnDet(x, ci) {
+    det('adn', { ...x, ci }, `<div class="card"><h3>NOVO ANÚNCIO · SHOPEE ADS</h3><div class="big" style="font-size:16px">${esc(x.n)}</div><p>${ADN_V[x.v] || esc(x.v)} · ${x.q} venda(s) em 30 dias · preço ${brl2(x.p)} · lucro ${brl2(x.l)}/un</p></div>
+      <div class="card"><h3>IMPACTO</h3><div class="kv"><span>Orçamento</span><b>${brl2(x.o)}/dia</b></div><div class="kv"><span>Gasto máximo em 30 dias</span><b>${brl2(x.o * 30)}</b></div><div class="kv"><span>Meta de ROAS</span><b>${nf1(x.r)} (equilíbrio ${nf1(x.e)})</b></div>${x.m ? `<p class="hint2">${esc(x.m)}</p>` : ''}</div>
+      <div class="acts"><button class="btn ok" data-ci="${ci}" data-adn="ok:${esc(x.i)}">✅ Criar anúncio</button><button class="btn s" data-ci="${ci}" data-adn="nao:${esc(x.i)}">✖️ Recusar</button></div>`);
+  }
+  function orcDet(o, ci) {
+    det('orc', { ...o, ci }, `<div class="card"><h3>ORÇAMENTO DE ADS · SHOPEE</h3><div class="big">${o.mud} campanha(s) a mudar</div><p>Calculado ${ha(o.at)}.</p></div>
+      <div class="card"><h3>IMPACTO</h3><div class="kv"><span>Distribuído entre as campanhas</span><b>${money0(o.aloc)}/dia</b></div><div class="kv"><span>Limite de hoje</span><b>${money0(o.lim)}/dia</b></div><div class="kv"><span>Gasto no período</span><b>${money0(o.gasto)} de ${money0(o.max)}</b></div><div class="kv"><span>Saldo</span><b>${money0(o.saldo)}</b></div>
+      ${o.grp ? [['v', '🏆 Vencedores'], ['c', '🌱 Crescimento'], ['t', '🧪 Testes'], ['f', '⚠️ Sem retorno (sugestão: pausar)']].map(([k, n]) => `<div class="kv"><span>${n}</span><b>${o.grp[k][0]}${k === 'f' ? '' : ' · ' + money0(o.grp[k][1]) + '/dia'}</b></div>`).join('') : ''}</div>
+      <div class="acts"><button class="btn ok" data-a="oa">📊 Aplicar orçamentos</button><button class="btn s" data-a="or">↻ Recalcular</button></div>`);
+  }
+  function nfeDet(d, ci, n) {
+    const l = ((d.ped || {}).l || []).filter((x) => x.st === 'p' && !x.nf);
+    det('nfe', { ci, n }, `<div class="card"><h3>OPERAÇÃO FISCAL · SHOPEE</h3><div class="big">${n} NF-e a gerar</div><p>A Shopee emite as notas dos pedidos esperando envio${d.nfe.dp ? ' e depois o sistema organiza o envio e as etiquetas' : ''}.</p>${d.nfe.u ? `<p class="hint2">Última vez: ${esc(quando(d.nfe.u.at))} · ${d.nfe.u.ok ? '✅' : '⚠️'} ${esc(d.nfe.u.m || '')}</p>` : ''}</div>
+      <div class="card"><h3>PEDIDOS</h3>${l.slice(0, 15).map((x) => `<div class="kv"><span>${esc(x.sn)}<br><small style="color:var(--muted)">${esc(x.nm || '')}</small></span><b>${money(x.v)}</b></div>`).join('')}${l.length > 15 ? `<p class="hint2">… e mais ${l.length - 15}.</p>` : ''}</div>
+      <div class="acts"><button class="btn ok" data-a="nfa">🧾 Gerar as NF-e</button></div>`);
+  }
   function acaoX(a) {
     const { tipo, item: x } = atual;
     const txt = () => (($('fResp') || {}).value || '').trim();
     if (tipo === 'duv' && a === 'dr') { const t = txt(); if (t.length < 2) return alert('Escreva a resposta.'); return x2('dr', x.id, '', t); }
     if (tipo === 'rev') { if (a === 'ra') { const t = txt(); if (!t) return alert('A resposta está vazia.'); return confirma('Aprovar esta resposta da avaliação? Ela é publicada na próxima rodada.', () => x2('ra', x.k, x.s, t)); } return confirma('Descartar esta resposta?', () => x2('rd', x.k, x.s)); }
-    if (tipo === 'cmd') return a === 'ca' ? confirma(`Aprovar e executar o comando "${x.tx}"? Isso mexe na loja agora (dá para desfazer em Gerente → Comandos).`, () => x2('ca', x.id)) : confirma('Cancelar este comando?', () => x2('cc', x.id));
-    if (tipo === 'mlp') return confirma(`Aplicar ${x.n} ajuste(s) de preço no Mercado Livre agora?`, () => x2('mp', 'ml'));
-    if (tipo === 'lot') return a === 'la' ? confirma(`Aprovar o lote de ${x.n} anúncio(s) novo(s)? Ele entra na fila de duplicação.`, () => x2('la', x.id, x.c)) : confirma('Recusar este lote?', () => x2('lr', x.id, x.c));
+    if (tipo === 'adn') return; // botões data-adn
+    if (tipo === 'orc') { usarConta(x.ci); return a === 'oa' ? confirma(`Aplicar os orçamentos propostos na Shopee Ads?` + imp([`${x.mud} campanha(s) com orçamento novo`, `total distribuído: ${money0(x.aloc)}/dia (limite de hoje ${money0(x.lim)}/dia)`, x.grp && x.grp.f[0] ? `${x.grp.f[0]} campanha(s) sem retorno com sugestão de pausa` : '', `saldo de Ads: ${money0(x.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')) : sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'); }
+    if (tipo === 'nfe') { usarConta(x.ci); return confirma(`Gerar as NF-e pela Shopee?` + imp([`${x.n} pedido(s) recebem nota fiscal emitida pela Shopee`, 'não dá para desfazer uma nota emitida (cancelamento é pela Shopee)']), () => ctl('qa', 'nfe', '', '', 'Gerar as NF-e pendentes pela Shopee')); }
+    if (tipo === 'cmd') return a === 'ca' ? confirma(`Aprovar e executar o comando "${x.tx}"? Isso mexe na loja agora (dá para desfazer em Gerente → Comandos).` + imp([x.it ? `${x.it} anúncio(s) mudam` : '', x.ob ? 'objetivo: ' + x.ob : '', ...String(x.d || '').split('\n').filter(Boolean).slice(0, 4)]), () => x2('ca', x.id)) : confirma('Cancelar este comando?', () => x2('cc', x.id));
+    if (tipo === 'mlp') return confirma(`Aplicar ${x.n} ajuste(s) de preço no Mercado Livre agora?` + impMlp(x), () => x2('mp', 'ml'));
+    if (tipo === 'lot') return a === 'la' ? confirma(`Aprovar o lote de ${x.n} anúncio(s) novo(s)? Ele entra na fila de duplicação.` + imp([`${x.n} anúncio(s) novo(s) no ${x.lj === 'ml' ? 'Mercado Livre' : 'Shopee'}`, x.j ? `criados na janela das ${x.j}h` : '', 'os originais continuam no ar']), () => x2('la', x.id, x.c)) : confirma('Recusar este lote?', () => x2('lr', x.id, x.c));
     if (tipo === 'tit') {
       if (a === 'te') { for (const [v, e] of [['ppT', 'ppTe'], ['ppD', 'ppDe']]) { if ($(e)) $(e).hidden = false; if ($(v)) $(v).hidden = true; } const b = $('ppSalvar'); if (b) b.hidden = false; ($('ppTe') || $('ppDe')).focus(); return; }
       if (a === 'tv') { const u = x.link || ''; if (!u) return alert('Link do anúncio indisponível.'); return tg && typeof tg.openLink === 'function' ? tg.openLink(u) : window.open(u, '_blank'); }
@@ -630,10 +657,10 @@
         const ed = {}; if ($('ppTe') && t !== (x.nt || x.para || '')) ed.t = t; if ($('ppDe') && d && d !== (x.nd || '')) ed.d = d;
         return confirma('Aplicar a proposta com as suas edições?', () => x2('ta', x.k, x.s, Object.keys(ed).length ? JSON.stringify(ed) : ''));
       }
-      return a === 'ta' ? confirma('Aplicar a alteração proposta neste anúncio?', () => x2('ta', x.k, x.s)) : confirma('Ignorar esta proposta? Ela sai da lista.', () => x2('tr', x.k, x.s));
+      return a === 'ta' ? confirma('Aplicar a alteração proposta neste anúncio?' + imp([x.imp && x.imp.vd ? `vendas estimadas +${x.imp.vd}% (cliques +${x.imp.cl || 0}%, conversão +${x.imp.cv || 0}%)` : '', x.imp && x.imp.rs ? `receita a mais ≈ ${money0(x.imp.rs)}/mês` : '', (x.kw || []).length ? `${x.kw.length} palavra(s) de busca nova(s)` : '', 'estimativa: confira o resultado real em 7 a 14 dias']), () => x2('ta', x.k, x.s)) : confirma('Ignorar esta proposta? Ela sai da lista.', () => x2('tr', x.k, x.s));
     }
-    if (tipo === 'est') return a === 'ee' ? confirma(`Executar "${x.t.t}" agora?`, () => x2('ee', x.t.k, x.c.id)) : confirma('Deixar esta tarefa de lado por 7 dias?', () => x2('ei', x.t.k, x.c.id));
-    if (tipo === 'spt') return a === 'pa' ? confirma(`Aprovar a estratégia "${x.t}"?`, () => x2('pa', x.k, x.s)) : confirma('Rejeitar esta estratégia?', () => x2('pr', x.k, x.s));
+    if (tipo === 'est') return a === 'ee' ? confirma(`Executar "${x.t.t}" agora?` + imp([x.t.q ? `${x.t.q} anúncio(s) envolvidos` : '', x.t.er ? 'quem faz: ' + x.t.er : '', x.t.r ? 'por quê: ' + String(x.t.r).slice(0, 160) : '']), () => x2('ee', x.t.k, x.c.id)) : confirma('Deixar esta tarefa de lado por 7 dias?', () => x2('ei', x.t.k, x.c.id));
+    if (tipo === 'spt') return a === 'pa' ? confirma(`Aprovar a estratégia "${x.t}"?` + imp([x.sc ? `pontuação ${x.sc}` : '', x.r ? String(x.r).slice(0, 200) : '']), () => x2('pa', x.k, x.s)) : confirma('Rejeitar esta estratégia?', () => x2('pr', x.k, x.s));
   }
   // ---------- 9. resumo diário ----------
   function resumoDia() {
@@ -836,8 +863,17 @@
       const cm = d.cam || {};
       tp = 'cam';
       if (cm.df && cm.df.st === 'p') add(1, `Modo data forte: Ads +${cm.df.pct}%`, '', '<span class="tag w">Aprovar</span>Shopee Ads', '', () => dataForte(cm.df), 0, { mk: 'sp' });
+      tp = 'pub';
       for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', '<span class="tag w">Aprovar</span>', (x.it || []).slice(0, 3).join(' · '), () => lote(x), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
       for (const x of cm.tit || []) { const im = x.imp || {}; add(im.vd >= 20 ? 0 : im.vd >= 10 ? 1 : 2, TIT_NOME[x.o] || 'Título/descrição novos', im.vd ? '📈 +' + im.vd + '% vendas' : quando(x.at), `${(x.kw || []).length ? '<span class="tag g">+' + x.kw.length + ' palavra(s)</span>' : ''}${x.ok ? '' : '<span class="tag w">Revisar</span>'}`, x.de, () => titulo(x), 0, { mk: 'sp' }); }
+      // Central 5.11: Ads novos, orçamento de Ads e NF-e também entram na Central de aprovações
+      tp = 'cam';
+      for (const x of (d.adn || []).filter((y) => y.s === 'pendente' || y.s === 'erro')) add(1, 'Novo anúncio no Shopee Ads: ' + x.n, brl2(x.o) + '/dia', `<span class="tag w">Aprovar</span>${ADN_V[x.v] || ''}`, x.m || '', () => adnDet(x, ci), 0, { mk: 'sp' });
+      const go = (d.gr || {}).orc;
+      tp = 'orc';
+      if (go && go.modo === 'p' && go.mud) add(1, `Orçamento de Ads: ${go.mud} campanha(s) a mudar`, money0(go.aloc) + '/dia', '<span class="tag w">Aprovar</span>Shopee Ads', `Limite de hoje ${money0(go.lim)}/dia · gasto ${money0(go.gasto)} de ${money0(go.max)}`, () => orcDet(go, ci), 0, { mk: 'sp' });
+      tp = 'fis';
+      if (d.nfe && d.nfe.on && d.ped && (d.ped.l || []).some((x) => x.st === 'p' && !x.nf)) { const n = (d.ped.l || []).filter((x) => x.st === 'p' && !x.nf).length; add(1, `Gerar NF-e de ${n} pedido(s)`, '', '<span class="tag w">Fiscal</span>Shopee', 'Emissão das notas pela Shopee', () => nfeDet(d, ci, n), 0, { mk: 'sp' }); }
       const pl = d.pl || {};
       tp = 'pl';
       for (const c of pl.est || []) for (const t of (c.t || []).filter((y) => y.m === 'aprovar' && !(y.u && Date.now() - y.u.at < RECENTE))) add(1, `${t.o}. ${t.t}`, t.p, `<span class="tag w">Plano do gerente</span>${esc(c.nm)}`, t.r, () => tarefa(c, t));
@@ -911,20 +947,29 @@
     for (const ct of cs) { const r = (ct.D && ct.D.rs) || {}; if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; } if (r.sp) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; } if (r.ads) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; } }
     const dias = porDia(cs), ks = Object.keys(dias).sort(), dOnt = ks.length >= 2 ? dias[ks[ks.length - 2]] : null;
     const vendas = mt + sr, pedidos = mv + so;
-    const f = fila(), urg = f.filter((x) => x.u === 0).length, ap = f.filter((x) => x.u === 1).length, esp = f.length - urg - ap;
-    h += `<div class="kpis">
-      <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas (hoje)</small><b>${money0(vendas)}</b>${dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
-      <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos</small><b>${pedidos}</b>${dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
-      <div class="kpi t"><div class="ic">${IC.target}</div><small>ROAS</small><b>${ac ? (ag / ac).toFixed(1).replace('.', ',') : '—'}</b><span>${ac ? 'gasto ' + money0(ac) + ' em Ads' : 'Shopee Ads sem rodada'}</span></div>
-      <button class="kpi r" data-tab="vResolver"><div class="ic">${IC.alert}</div><small>Pendências</small><b>${urg + ap}</b><span>${urg} urgente(s)</span><i class="go">${IC.chev}</i></button></div>`;
+    // Central 5.11: PAINEL EXECUTIVO
+    const tudo = fila(), apr = tudo.filter((x) => daTela(x.tp, GRUPOS_AP)), atd = tudo.filter((x) => daTela(x.tp, GRUPOS_AT));
+    let fatM = 0, lucM = 0, temLuc = false, metaM = 0, pend = 0, etq = 0, mesNm = '';
+    for (const ct of cs) { const m = ((ct.D || {}).gr || {}).meta; if (m && m.fat != null) { fatM += +m.fat || 0; metaM += +m.mf || 0; mesNm = mesNm || m.nm || ''; if (m.luc != null && m.fat > 0) { lucM += +m.luc || 0; temLuc = true; } } const pd = (ct.D || {}).ped; if (pd) { pend += +pd.total || 0; etq += (pd.l || []).filter((x) => x.st === 'p' && !x.et).length; } }
+    const marg = temLuc && fatM > 0 ? lucM / fatM : null; // margem depois dos Ads, do mês (Shopee)
+    const lucro = marg != null ? vendas * marg - 0 : null;
+    const alertas = [];
+    for (const x of tudo.filter((y) => y.u === 0)) alertas.push([x.venc ? '⏰' : '🔴', x.tit + (x.nome && cs.length > 1 ? ' · ' + x.nome : ''), x.fn ? reg(x.fn, x.ci) : '']);
+    cs.forEach((ct, ci) => { const sd = (ct.D || {}).sd || {}; for (const y of (sd.it || []).filter((z) => z.n >= 2)) alertas.push(['🛑', y.t, reg(() => { usarConta(ci); mostra('vRobos'); render(); }, ci)]); if (MODO === 'fb' && !online(ct)) alertas.push(['📴', `${ct.nome}: sem sinal ${ha(ct.at)}`, '']); });
+    const ern = errosDe().filter((e) => !e.l).length; if (ern) alertas.push(['⚠️', `${ern} erro(s) não lido(s) dos robôs`, 'data-tab="vErros"']);
+    h += `<div class="kpis ex">
+      <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas do dia</small><b>${money0(vendas)}</b>${dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
+      <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos recebidos</small><b>${pedidos}</b>${dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
+      <button class="kpi t" data-tab="vCresc"><div class="ic">${IC.chart}</div><small>Faturamento${mesNm ? ' de ' + esc(mesNm) : ' do mês'}</small><b>${fatM ? money0(fatM) : '—'}</b><span>${metaM ? Math.round(fatM / metaM * 100) + '% da meta de ' + money0(metaM) : 'Shopee · defina a meta em Crescer'}</span><i class="go">${IC.chev}</i></button>
+      <div class="kpi g"><div class="ic">${IC.dollar}</div><small>Lucro estimado (hoje)</small><b>${lucro != null ? money0(lucro) : '—'}</b><span>${marg != null ? `margem do mês depois dos Ads: ${Math.round(marg * 100)}%` : 'sem lucro do mês ainda (Crescer → meta)'}</span></div>
+      <div class="kpi r"><div class="ic">${IC.target}</div><small>Investimento em Ads (hoje)</small><b>${ac ? money0(ac) : '—'}</b><span>${ac ? `ROAS ${(ag / ac).toFixed(1).replace('.', ',')} · ${money0(ag)} em vendas` : 'Shopee Ads sem rodada hoje'}</span></div>
+      <button class="kpi b" ${pend ? reg(() => lista('ped'), CX) : 'data-info="1"'}><div class="ic">${IC.print}</div><small>Pedidos pendentes</small><b>${pend}</b><span>${pend ? `Shopee esperando envio · ${etq} etiqueta(s) por imprimir` : 'nenhum pedido esperando envio'}</span>${pend ? `<i class="go">${IC.chev}</i>` : ''}</button></div>`;
+    h += `<div class="card alertas"><div class="cardhead"><h4>🚨 Alertas importantes${alertas.length ? ` (${alertas.length})` : ''}</h4></div>${alertas.length ? alertas.slice(0, 8).map(([e, t, at]) => `<button class="alrow" ${at || 'data-info="1"'}><span>${e}</span><b>${esc(t)}</b>${at ? `<i>${IC.chev}</i>` : ''}</button>`).join('') + (alertas.length > 8 ? `<small>… e mais ${alertas.length - 8}</small>` : '') : '<p>🟢 Nada urgente agora.</p>'}</div>`;
+    h += `<div class="ex2"><button class="need" data-tab="vResolver"><span class="n">✅</span><span><b>${apr.length} aprovação(ões)</b><small>preços, campanhas, orçamentos, publicações, fiscal</small></span><b>${IC.chev}</b></button><button class="need" data-tab="vAtend"><span class="n">🎧</span><span><b>${atd.length} atendimento(s)</b><small>${atd.filter((x) => x.tp === 'dev' || x.tp === 'rec').length} devolução(ões)/reclamação(ões)</small></span><b>${IC.chev}</b></button></div>`;
     h += `<div class="card"><div class="cardhead wrap"><h4>Faturamento (últimos 7 dias)</h4><div class="lg"><span><i style="background:#ee4d2d"></i>Shopee</span><span><i style="background:#facc15"></i>Mercado Livre</span></div></div>${grafico(cs)}</div>`;
-    // atalhos
-    const atalhos = [['vResolver', IC.clip, 'Resolver pendências', 'data-tab="vResolver"'], ['dev', IC.undo, 'Ver devoluções', 'data-atalho="dev"'], ['anc', IC.chart, 'Analisar anúncios', 'data-go="anc"'], ['pre', IC.tagi, 'Ajustar preços', 'data-atalho="pre"'],
+    const atalhos = [['vResolver', IC.clip, 'Aprovações', 'data-tab="vResolver"'], ['dev', IC.undo, 'Ver devoluções', 'data-atalho="dev"'], ['rob', IC.pulse, 'Robôs', 'data-tab="vRobos"'], ['loj', IC.chart, 'Por loja', 'data-tab="vLojas"'],
       MODO === 'fb' ? ['etq', IC.print, 'Etiquetas no chat', 'data-qa="etq"'] : ['painel', IC.mega, 'Painel no chat', 'data-command="painel"']];
     h += `<h3 class="tt2">Ações rápidas</h3><div class="atalhos">${atalhos.map(([, ic, t, at]) => `<button class="atalho" ${at}><i>${ic}</i>${esc(t)}</button>`).join('')}</div>`;
-    // alerta
-    h += urg + ap ? `<button class="need" data-tab="vResolver"><span class="n">${IC.spark}</span><span><b>Precisa de você agora</b><small>${urg} urgente(s) · ${ap} para ação · ${esp} podem esperar</small></span><b>${IC.chev}</b></button>`
-      : `<button class="need ok" data-tab="vResolver"><span class="n">${IC.check}</span><span><b>Tudo em dia</b><small>Nada urgente${esp ? ' · ' + esp + ' item(ns) podem esperar' : ''}</small></span><b>${IC.chev}</b></button>`;
     // v6.6.0 (Central 5.4): novos anúncios sugeridos no Shopee Ads
     h += msgsCard(); // Central 5.8: caixa de mensagens (o que antes ia para o chat)
     h += cs.map((ct) => metaResumo(((ct.D || {}).gr || {}).meta)).join(''); // Central 5.9: meta do mês
@@ -950,6 +995,7 @@
     pre: [IC.dollar, 'Preços', 'comandos e ajustes para aprovar'], cam: [IC.mega, 'Campanhas e anúncios', 'Ads, data forte, lotes, títulos'],
     pl: [IC.compass, 'Plano do gerente', 'tarefas e estratégias'], ped: [IC.box, 'Pedidos e etiquetas', 'Shopee'],
     sis: [IC.pulse, 'Sistema', 'paradas e vídeos com erro'], av: [IC.bell, 'Avisos', 'o que o sistema notou'],
+    pub: [IC.mega, 'Publicações', 'lotes de anúncios novos, títulos e descrições'], orc: [IC.dollar, 'Orçamentos', 'orçamento de Ads'], fis: [IC.doc, 'Operações fiscais', 'NF-e'], neg: [IC.scale, 'Negociações', 'ofertas e contrapropostas'],
   };
   const MKN = { sp: 'Shopee', ml: 'Mercado Livre' };
   const ABERTO = new Set();
@@ -957,15 +1003,26 @@
   const cardPc = (x, multi) => `<button class="item pc u${x.u}${x.venc ? ' venc' : ''}" ${x.fn ? reg(x.fn, x.ci) : 'data-info="1"'}><i class="d dotu${x.u}"></i><span class="tit">${esc(x.tit)}</span><span class="val">${esc(x.dir || '')}</span><span class="ch">${x.fn ? IC.chev : ''}</span>
     <span class="sub">${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</span>${x.msg ? `<span class="mot">${IC.doc}<span>${esc(x.msg)}</span></span>` : ''}</button>`;
   // Central 5.7: subabas coloridas + tipos (2ª fileira) + cartão-resumo + linhas com "Analisar" + busca
-  const EMO = { rec: '⚖️', dev: '↩️', atd: '💬', ava: '⭐', pre: '💰', cam: '📣', pl: '🧭', ped: '📦', sis: '🩺', av: '🔔' };
-  const GRUPOS = [
-    { k: 'cli', nome: 'Atendimento Cliente', emo: '🎧', cor: 'azul', desc: 'Devoluções, reembolsos, reclamações e atendimentos dos seus clientes.', tps: ['rec', 'dev', 'atd', 'ava'] },
-    { k: 'pl', nome: 'Plano do Gerente', emo: '📋', cor: 'lilas', desc: 'Tarefas e estratégias que o Gerente sugeriu para você aprovar.', tps: ['pl'] },
-    { k: 'sis', nome: 'Sistema', emo: '🖥️', cor: 'menta', desc: 'Paradas, vídeos com erro e avisos do sistema.', tps: ['sis', 'av'] },
-    { k: 'cam', nome: 'Campanhas e Anúncios', emo: '📣', cor: 'pessego', desc: 'Ads, data forte, lotes, títulos e ajustes de preço.', tps: ['cam', 'pre'] },
-    { k: 'ped', nome: 'Pedidos e Etiquetas', emo: '📦', cor: 'rosa', desc: 'Pedidos esperando envio e etiquetas por imprimir.', tps: ['ped'] },
+  const EMO = { rec: '⚖️', dev: '↩️', atd: '💬', ava: '⭐', pre: '💰', cam: '📣', pl: '🧭', ped: '📦', sis: '🩺', av: '🔔', pub: '🆕', orc: '📊', fis: '🧾', neg: '🤝' };
+  // Central 5.11: duas abas usam esta tela — Aprovações (o que mexe na loja) e Atendimentos (clientes)
+  const GRUPOS_AP = [
+    { k: 'pre', nome: 'Preços', emo: '💰', cor: 'pessego', desc: 'Alterações de preço para autorizar ou rejeitar.', tps: ['pre'] },
+    { k: 'cam', nome: 'Campanhas', emo: '📣', cor: 'azul', desc: 'Shopee Ads, data forte e comandos de campanha.', tps: ['cam'] },
+    { k: 'orc', nome: 'Orçamentos', emo: '📊', cor: 'menta', desc: 'Orçamentos de Ads propostos pelo sistema.', tps: ['orc'] },
+    { k: 'pub', nome: 'Publicações', emo: '🆕', cor: 'lilas', desc: 'Anúncios novos, títulos e descrições.', tps: ['pub'] },
+    { k: 'neg', nome: 'Negociações', emo: '🤝', cor: 'rosa', desc: 'Ofertas e contrapropostas de compradores.', tps: ['neg'] },
+    { k: 'fis', nome: 'Fiscal', emo: '🧾', cor: 'menta', desc: 'Notas fiscais e operações fiscais.', tps: ['fis'] },
+    { k: 'pl', nome: 'Plano do Gerente', emo: '📋', cor: 'lilas', desc: 'Tarefas e estratégias que o Gerente sugeriu.', tps: ['pl'] },
   ];
-  const grupoDe = (tp) => (GRUPOS.find((g) => g.tps.includes(tp)) || GRUPOS[2]).k; // tipo novo/desconhecido → Sistema
+  const GRUPOS_AT = [
+    { k: 'dev', nome: 'Devoluções e reembolsos', emo: '↩️', cor: 'rosa', desc: 'Devoluções, reembolsos e reclamações a resolver.', tps: ['dev', 'rec'] },
+    { k: 'atd', nome: 'Atendimentos', emo: '💬', cor: 'azul', desc: 'Casos do Duoke e do Mercado Livre e dúvidas do atendente.', tps: ['atd'] },
+    { k: 'ava', nome: 'Avaliações', emo: '⭐', cor: 'pessego', desc: 'Respostas de avaliações para aprovar.', tps: ['ava'] },
+  ];
+  const TELAS = { vResolver: { g: GRUPOS_AP, ic: '✅', t: 'Central de aprovações', d: 'Autorize ou rejeite pelo celular. Antes de confirmar, cada aprovação mostra o resumo do impacto.' }, vAtend: { g: GRUPOS_AT, ic: '🎧', t: 'Atendimentos', d: 'Devoluções e reembolsos, atendimentos e avaliações para resolver.' } };
+  let GRUPOS = GRUPOS_AP;
+  const grupoDe = (tp) => (GRUPOS.find((g) => g.tps.includes(tp)) || GRUPOS[0]).k;
+  const daTela = (tp, g) => (g || GRUPOS).some((x) => x.tps.includes(tp));
   const URGN = ['Urgente', 'Para ação', 'Pode esperar'];
   const semTag = (t) => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   let SUB = '', TOP = '', BUSCA = '';
@@ -974,8 +1031,9 @@
     <span class="pbody"><b>${esc(x.tit)}</b><small>${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</small>${x.msg ? `<span class="pmot">${esc(x.msg)}</span>` : ''}</span>
     <span class="pside"><span class="pill u${x.venc ? 0 : x.u}">${x.venc ? 'Vencido' : URGN[x.u] || ''}</span>${x.dir ? (/R\$|^\d+[.,]?\d*\s*pts$/.test(String(x.dir)) ? `<span class="pval">${esc(x.dir)}</span>` : `<span class="pwhen">${esc(x.dir)}</span>`) : ''}</span>
     ${x.fn ? '<span class="pgo">Analisar <i>›</i></span>' : ''}</button>`;
-  function resolver() {
-    const todos = fila();
+  function resolver(view = 'vResolver') {
+    const T = TELAS[view] || TELAS.vResolver; GRUPOS = T.g;
+    const tudo = fila(), todos = tudo.filter((x) => daTela(x.tp));
     if (SO_URG && !FU) FU = 1;
     const filtra = (l) => l.filter((x) => (!FU || x.u === FU - 1) && (!FM || x.mk === FM));
     const pend = pendG().filter((p) => contas().some((c) => c.id === p.c)); // só as desta conta do MLF Sistema
@@ -985,7 +1043,7 @@
     if (!SUB || !GRUPOS.some((g) => g.k === SUB)) SUB = (GRUPOS.find((g) => doGrupo(g).some((x) => x.u === 0)) || GRUPOS.find((g) => doGrupo(g).length) || GRUPOS[0]).k;
     const G = GRUPOS.find((g) => g.k === SUB);
     // cabeçalho da página
-    let h = `<div class="hero"><span class="heroic">📋</span><div><h1>Resolver</h1><p>Central de pendências e ações. Veja o que precisa da sua atenção e resolva de forma rápida e simples.</p></div><span class="heroart" aria-hidden="true"><i>📋</i><b>✨</b></span></div>`;
+    let h = `<div class="hero"><span class="heroic">${T.ic}</span><div><h1>${esc(T.t)}</h1><p>${esc(T.d)}</p></div><span class="heroart" aria-hidden="true"><i>${T.ic}</i><b>✨</b></span></div>`;
     h += `<label class="busca m"><span>🔍</span><input id="buscaM" type="search" placeholder="Buscar pendências, pedidos, clientes…" value="${esc(BUSCA)}" autocomplete="off"></label>`;
     { const fe = Object.values(feitosG()).filter((x) => contas().some((c) => c.id === x.c)).sort((a, b) => b.at - a.at).slice(0, 6);
       if (fe.length) h += `<details class="card feitos"><summary><span>✅ <b>Resolvidas recentemente</b> <small>${fe.length}</small></span><i>›</i></summary>${fe.map((x) => `<div class="fe"><b>${esc(x.t)}</b><small>${esc(x.a)} · por ${esc(x.q || '—')} · ${esc(quando(x.at))}${multi ? ' · ' + esc(x.n || '') : ''}</small></div>`).join('')}</details>`; }
@@ -993,14 +1051,14 @@
     // busca: resultados de todas as subabas
     if (BUSCA.trim()) {
       const q = BUSCA.trim().toLowerCase();
-      const r = todos.filter((x) => [x.tit, semTag(x.sub), x.msg, x.dir, x.nome].join(' ').toLowerCase().includes(q));
+      const r = tudo.filter((x) => [x.tit, semTag(x.sub), x.msg, x.dir, x.nome].join(' ').toLowerCase().includes(q));
       h += `<section class="painel"><div class="painelhead"><h2>🔍 Resultados para “${esc(BUSCA.trim())}”</h2><button class="limpar" data-busca-limpa="1">Limpar busca ✕</button></div>${r.length ? r.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🤔</span><b>Nada encontrado.</b><small>Tente outra palavra (nome do cliente, número do pedido…).</small></div>`}</section>`;
-      $('vResolver').innerHTML = h; return;
+      $(view).innerHTML = h; return;
     }
     // subabas coloridas
     h += `<div class="subtabs" role="tablist">${GRUPOS.map((g) => { const l = doGrupo(g); return `<button role="tab" aria-selected="${g.k === SUB}" class="subtab c-${g.cor} ${g.k === SUB ? 'on' : ''}" data-sub="${g.k}"><span class="semo">${g.emo}${l.length ? `<b>${l.length > 99 ? '99+' : l.length}</b>` : ''}</span><span class="snome">${esc(g.nome)}</span></button>`; }).join('')}</div>`;
     // Central 5.10: resumo das propostas de anúncios (Campanhas e Anúncios)
-    if (SUB === 'cam') {
+    if (SUB === 'pub') {
       const props = contas().flatMap((ct) => (((ct.D || {}).cam || {}).tit || [])).filter((x) => x.imp);
       if (props.length) { const vd = Math.round(props.reduce((t, x) => t + (x.imp.vd || 0), 0) / props.length), rs = props.reduce((t, x) => t + (x.imp.rs || 0), 0), kw = props.reduce((t, x) => t + (x.kw || []).length, 0);
         h += `<div class="pp-sum"><div><b>${props.length}</b><small>propostas de anúncios</small></div><div class="g"><b>+${vd}%</b><small>vendas (média estimada)</small></div><div><b>${kw}</b><small>palavras de busca novas</small></div>${rs ? `<div class="v"><b>${money0(rs)}</b><small>receita a mais/mês</small></div>` : ''}</div>`; }
@@ -1019,11 +1077,11 @@
     h += `<div class="chips mini2"><button class="chip ${FU === 0 ? 'on' : ''}" data-fu="0">Todas (${lista0.length})</button><button class="chip ${FU === 1 ? 'on' : ''}" data-fu="1"><i class="d dotu0"></i>Urgentes (${porU(0)})</button><button class="chip ${FU === 2 ? 'on' : ''}" data-fu="2"><i class="d dotu1"></i>Para ação (${porU(1)})</button><button class="chip ${FU === 3 ? 'on' : ''}" data-fu="3"><i class="d dotu2"></i>Pode esperar (${porU(2)})</button><span class="chipsep"></span><button class="chip ${FM === '' ? 'on' : ''}" data-fm="">Todos os canais</button><button class="chip ${FM === 'sp' ? 'on' : ''}" data-fm="sp">🟠 Shopee</button><button class="chip ${FM === 'ml' ? 'on' : ''}" data-fm="ml">🟡 Mercado Livre</button></div>`;
     // itens
     const f = filtra(lista0);
-    h += `<section class="painel">${f.length ? f.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🎉</span><b>${lista0.length ? 'Nada com esses filtros.' : 'Tudo em dia aqui!'}</b><small>${lista0.length ? 'Mude o filtro de urgência ou de canal.' : 'Nenhuma pendência de ' + esc(G.nome.toLowerCase()) + '.'}</small></div>`}</section>`;
-    if (G.k === 'cli') h += `<div class="menu" style="margin-top:12px"><button class="mrow" ${reg(() => lista('hist'), CX)}><span class="mi">📝</span><span><b>Histórico de respostas do atendente</b><small>corrigir e ensinar o robô</small></span><i>${IC.chev}</i></button></div>`;
+    h += `<section class="painel">${f.length ? f.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🎉</span><b>${lista0.length ? 'Nada com esses filtros.' : 'Tudo em dia aqui!'}</b><small>${lista0.length ? 'Mude o filtro de urgência ou de canal.' : G.k === 'neg' ? 'Nenhuma negociação esperando você. (O sistema ainda não recebe ofertas de compradores pela API; quando receber, elas aparecem aqui.)' : 'Nenhuma pendência de ' + esc(G.nome.toLowerCase()) + '.'}</small></div>`}</section>`;
+    if (G.k === 'atd' || G.k === 'ava') h += `<div class="menu" style="margin-top:12px"><button class="mrow" ${reg(() => lista('hist'), CX)}><span class="mi">📝</span><span><b>Histórico de respostas do atendente</b><small>corrigir e ensinar o robô</small></span><i>${IC.chev}</i></button></div>`;
     FT = '';
-    $('vResolver').innerHTML = h;
-    const bar = $('vResolver').querySelector('.subtabs'), on = bar && bar.querySelector('.subtab.on');
+    $(view).innerHTML = h;
+    const bar = $(view).querySelector('.subtabs'), on = bar && bar.querySelector('.subtab.on');
     if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
   }
 
@@ -1185,18 +1243,13 @@
       $('vControle').innerHTML = h; return;
     }
     const rb = d.rb || { it: [] };
-    // emergência
-    h += `<div class="card"><h3>EMERGÊNCIA</h3><div class="row2"><button class="btn ${rb.mlk ? 'ok' : 'r'}" data-emg="mlk:${rb.mlk ? 'religar' : 'parar'}">${rb.mlk ? '▶ Religar Mercado Livre' : '⏹ Parar Mercado Livre'}</button><button class="btn ${rb.spk ? 'ok' : 'r'}" data-emg="spk:${rb.spk ? '0' : '1'}">${rb.spk ? '▶ Retomar Shopee' : '⛔ Parar Shopee'}</button></div><p class="hint2">Parar ML desliga todas as rotinas do Mercado Livre e pausa as cópias. Parar Shopee é o botão de emergência da Gestão Shopee.</p></div>`;
+    h += `<button class="need" data-tab="vRobos"><span class="n">🤖</span><span><b>Robôs e emergência</b><small>${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados${rb.spk || rb.mlk ? ' · ⛔ emergência ativa' : ''}</small></span><b>${IC.chev}</b></button>`;
     // ações rápidas
     const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico']].filter(Boolean);
     h += sec('AÇÕES RÁPIDAS') + `<div class="qa">${qa.map(([k, t]) => `<button class="btn s" data-qa="${k}">${t}</button>`).join('')}<button class="btn s" data-command="painel">▦ Painel no chat</button></div>`;
     // agenda: aba própria (Central 5.2)
     const ag = d.ag || [];
     h += sec(`AGENDA DO GERENTE (${ag.length})`) + `<button class="item" data-tab="vAgenda"><div class="t"><span>${ag.filter((t) => t.a).length} ativa(s) · ${ag.filter((t) => !t.a).length} pausada(s)</span><span>›</span></div><div class="s">Ver, pausar, rodar agora e criar tarefas na aba Agenda</div></button>`;
-    // robôs
-    const grupos = {};
-    for (const a of rb.it || []) (grupos[a.g] = grupos[a.g] || []).push(a);
-    h += sec(`ROBÔS (${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados)`) + Object.entries(grupos).map(([g, l]) => `<div class="card"><h3>${esc(g.toUpperCase())}</h3>${l.map((a) => `<button class="sw ${a.o ? 'on' : ''}" data-au="${esc(a.i)}" data-on="${a.o}"><span>${esc(a.n)}${a.r ? ' <span class="tag w">MEXE NA LOJA</span>' : ''}</span><i></i></button>`).join('')}</div>`).join('');
     // assistente
     h += sec('ASSISTENTE') + `<div class="card"><textarea class="f" id="fCmd" rows="2" maxlength="1000" placeholder="Ex.: como está o atendimento? · pausa o acompanhamento"></textarea><button class="btn" data-a2="cmd" style="width:100%;margin-top:8px">Enviar ao assistente ➤</button><p class="hint2">A resposta chega no Telegram. O que mexe na loja pede o seu "sim" lá.</p></div>`;
     h += modelosHtml();
@@ -1207,6 +1260,38 @@
     // últimas ações
     if ((d.res || []).length) h += sec('ÚLTIMAS AÇÕES PELA CENTRAL') + d.res.slice(0, 8).map((x) => `<div class="card"><p>${x.ok ? '✅' : '⚠️'} <b>${esc(x.t || 'Ação')}</b> · ${esc(quando(x.at))}</p><p style="color:var(--muted)">${esc(x.msg)}</p></div>`).join('');
     $('vControle').innerHTML = h;
+  }
+
+  // ---------- Central 5.11: Controle de robôs ----------
+  let RB_F = '';
+  function robos() {
+    const cs = contas();
+    let h = `<div class="pg"><h1>Robôs</h1><p>O que está ligado, quando rodou, quando roda de novo e o que deu erro. Pausa individual e botão de emergência.</p></div>`;
+    if (!cs.length) { $('vRobos').innerHTML = h + vazio('Sem dados ainda.'); return; }
+    if (cs.length > 1) h += `<div class="chips">${cs.map((ct, i) => `<button class="chip ${i === CX ? 'on' : ''}" data-cx="${i}">${esc(ct.nome)}</button>`).join('')}</div>`;
+    const ct = cs[CX] || cs[0], d = ct.D || {}, rb = d.rb || { it: [] }, l = rb.it || [];
+    if (MODO !== 'fb' || !novaExt(ct)) { $('vRobos').innerHTML = h + `<div class="card"><p>${MODO !== 'fb' ? 'Entre com o login do MLF Sistema (aba Início) para controlar os robôs pelo celular.' : 'Atualize a extensão deste computador.'}</p></div>`; return; }
+    const ativos = l.filter((a) => a.o), pausados = l.filter((a) => !a.o), comErro = l.filter((a) => a.e), aguard = fila().filter((x) => x.ci === CX && daTela(x.tp, GRUPOS_AP)).length;
+    const novo = l.some((a) => a.u != null || a.p != null);
+    h += `<div class="resumo3 rb4">
+      <button class="mini g ${RB_F === 'on' ? 'sel' : ''}" data-rbf="on"><i>${IC.check}</i><span><small>Ativos</small><b>${ativos.length}</b></span></button>
+      <button class="mini ${RB_F === 'off' ? 'sel' : ''}" data-rbf="off"><i>⏸</i><span><small>Pausados</small><b>${pausados.length}</b></span></button>
+      <button class="mini ${comErro.length ? 'r' : ''} ${RB_F === 'er' ? 'sel' : ''}" data-rbf="er"><i>${IC.alert}</i><span><small>Com erro</small><b>${comErro.length}</b></span></button>
+      <button class="mini" data-tab="vResolver"><i>${IC.clip}</i><span><small>Aguardando autorização</small><b>${aguard}</b></span></button></div>`;
+    // emergência
+    h += `<div class="card emg"><h3>🚨 EMERGÊNCIA</h3><div class="row2"><button class="btn ${rb.mlk ? 'ok' : 'r'}" data-emg="mlk:${rb.mlk ? 'religar' : 'parar'}">${rb.mlk ? '▶ Religar Mercado Livre' : '⏹ Parar Mercado Livre'}</button><button class="btn ${rb.spk ? 'ok' : 'r'}" data-emg="spk:${rb.spk ? '0' : '1'}">${rb.spk ? '▶ Retomar Shopee' : '⛔ Parar Shopee'}</button></div><p class="hint2">Parar ML desliga todas as rotinas do Mercado Livre e pausa as cópias. Parar Shopee trava todas as alterações na Shopee até você retomar.</p></div>`;
+    if (!novo) h += `<p class="hint2">Última e próxima execução e os erros por robô aparecem depois que a extensão deste computador for atualizada (6.9.24).</p>`;
+    // lista
+    const filt = l.filter((a) => (!RB_F || (RB_F === 'on' ? a.o : RB_F === 'off' ? !a.o : a.e)));
+    const grupos = {}; for (const a of filt) (grupos[a.g] = grupos[a.g] || []).push(a);
+    const quandoP = (t) => (!t ? '—' : t - Date.now() < 60e3 ? 'agora' : diaHora(t));
+    h += Object.entries(grupos).map(([g, ls]) => `<div class="sec">${esc(g)} (${ls.filter((a) => a.o).length}/${ls.length})</div>` + ls.map((a) => `<div class="card rbc${a.e ? ' err' : ''}${a.o ? '' : ' off'}">
+      <div class="rbh"><span class="rbd ${a.e ? 'r' : a.o ? 'g' : ''}"></span><b>${esc(a.n)}</b>${a.r ? '<span class="tag w">mexe na loja</span>' : ''}<button class="sw ${a.o ? 'on' : ''}" data-au="${esc(a.i)}" data-on="${a.o}" aria-label="${a.o ? 'Pausar' : 'Ligar'}"><span></span><i></i></button></div>
+      ${a.d ? `<small class="rbdesc">${esc(a.d)}</small>` : ''}
+      <div class="rbk"><span><small>Última execução</small><b>${a.u ? esc(ha(a.u)) : a.ag ? '—' : 'sob demanda'}</b></span><span><small>Próxima</small><b>${a.o ? (a.p ? esc(quandoP(a.p)) : a.ag ? '—' : 'quando acontece') : 'pausado'}</b></span><span><small>Situação</small><b class="${a.e ? 'tr' : a.o ? 'tg' : ''}">${a.e ? 'erro' : a.o ? 'ativo' : 'pausado'}</b></span></div>
+      ${a.e ? `<p class="rberr">⚠️ ${esc(quando(a.e.at))}: ${esc(a.e.m)}</p>` : ''}</div>`).join('')).join('') || vazio('Nenhum robô neste filtro.');
+    h += `<div class="row2" style="margin-top:10px"><button class="btn s" data-tab="vErros">⚠️ Ver todos os erros</button><button class="btn s" data-tab="vAgenda">📅 Agenda do gerente</button></div>`;
+    $('vRobos').innerHTML = h;
   }
 
   // ---------- Agenda (Central 5.2) ----------
@@ -1297,7 +1382,7 @@
           <div class="g4"><div><small>Saldo</small><b class="${o.teto ? 'tr' : 'tg'}">${money0(o.saldo)}</b></div><div><small>Limite de hoje</small><b>${money0(o.lim)}/dia</b></div><div><small>Reserva</small><b>${money0(o.res)}</b>${o.rl ? `<small>liberada: ${esc(o.rl)}</small>` : ''}</div><div><small>Distribuído</small><b>${money0(o.aloc)}/dia</b>${o.na > 1 ? `<small>${money0(o.na)} guardados</small>` : ''}</div></div>
           <div class="ggrp">${[['v', '🏆', 'Vencedores'], ['c', '🌱', 'Crescimento'], ['t', '🧪', 'Testes'], ['f', '⚠️', 'Sem retorno']].map(([k, e, n]) => `<span><i>${e}</i>${n}<b>${o.grp[k][0]}</b><small>${k === 'f' ? 'sugestão: pausar' : money0(o.grp[k][1]) + '/dia'}</small></span>`).join('')}</div>
           <small>Calculado ${ha(o.at)}. ${o.mud ? `${o.mud} campanha(s) com orçamento a mudar.` : 'Nenhuma mudança grande a fazer agora.'}</small>
-          <div class="row2" style="margin-top:10px">${o.modo === 'p' && o.mud ? `<button class="btn ok" ${reg(() => confirma(`Aplicar os orçamentos propostos em ${o.mud} campanha(s) da Shopee Ads?`, () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')), ci)}>📊 Aplicar orçamentos</button>` : ''}<button class="btn s" ${reg(() => sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'), ci)}>🔄 Recalcular</button></div></div>`;
+          <div class="row2" style="margin-top:10px">${o.modo === 'p' && o.mud ? `<button class="btn ok" ${reg(() => confirma(`Aplicar os orçamentos propostos em ${o.mud} campanha(s) da Shopee Ads?` + imp([`total distribuído: ${money0(o.aloc)}/dia (limite de hoje ${money0(o.lim)}/dia)`, `saldo de Ads: ${money0(o.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')), ci)}>📊 Aplicar orçamentos</button>` : ''}<button class="btn s" ${reg(() => sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'), ci)}>🔄 Recalcular</button></div></div>`;
       }
       // calendário
       const cal = g.cal || [];
@@ -1403,15 +1488,16 @@
 
   function badge() {
     const en = errosDe().filter((e) => !e.l).length, eb = $('erN'); if (eb) { eb.textContent = en > 99 ? '99+' : en; eb.hidden = !en; }
-    const n = fila().filter((x) => x.u <= 1).length; const b = $('resN'); b.textContent = n; b.hidden = !n;
+    const fl = fila().filter((x) => x.u <= 1); const n = fl.filter((x) => daTela(x.tp, GRUPOS_AP)).length, na = fl.filter((x) => daTela(x.tp, GRUPOS_AT)).length; const b = $('resN'); if (b) { b.textContent = n; b.hidden = !n; } const ba = $('atN'); if (ba) { ba.textContent = na; ba.hidden = !na; }
+    const rbe = contas().reduce((t, ct) => t + (((ct.D || {}).rb || {}).it || []).filter((a) => a.e).length, 0); const br = $('rbN'); if (br) { br.textContent = rbe; br.hidden = !rbe; }
     const nm = msgsNaoLidas(); const s = $('sinoN'); if (s) { s.textContent = nm > 99 ? '99+' : nm; s.hidden = !nm; }
     const av = $('avatar'); if (av) av.textContent = iniciais();
-    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.10 Online'}`; }
+    const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.11 Online'}`; }
   }
   function render() {
     REG = [];
     badge();
-    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vCresc') crescer(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
+    if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver('vResolver'); else if (ABA === 'vAtend') resolver('vAtend'); else if (ABA === 'vRobos') robos(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vCresc') crescer(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
   }
   const ctl = (op, key, s, texto, rot) => sendRaw({ action: 'ctl', op, key: String(key || ''), s: String(s || ''), texto: texto || '' }, rot);
 
@@ -1420,7 +1506,7 @@
   document.addEventListener('click', (e) => {
     const el = e.target.closest('button, [data-command]'); if (!el) return;
     if (el.dataset.copiar) { try { navigator.clipboard.writeText(el.dataset.copiar); toast('📋 Copiado: ' + el.dataset.copiar); } catch (x) { /* sem permissão */ } return; }
-    if (el.dataset.tab) { haptic(); mostra(el.dataset.tab); return render(); }
+    if (el.dataset.tab) { haptic(); if (el.dataset.tab !== ABA && (el.dataset.tab === 'vResolver' || el.dataset.tab === 'vAtend')) { SUB = ''; TOP = ''; FU = 0; SO_URG = false; } mostra(el.dataset.tab); return render(); }
     if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
@@ -1433,7 +1519,8 @@
     if (el.dataset.fm != null) { FM = el.dataset.fm; return render(); }
     if (el.dataset.tema != null) { haptic(); return trocaTema(); }
     if (el.dataset.fx != null) { const ta = $('fFaca'); if (ta) { ta.value = el.dataset.fx; ta.focus(); } return; }
-    if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; ABERTO.delete('-' + FT); ABERTO.add(FT); mostra('vResolver'); return render(); }
+    if (el.dataset.rbf != null) { RB_F = RB_F === el.dataset.rbf ? '' : el.dataset.rbf; return render(); }
+    if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; ABERTO.delete('-' + FT); ABERTO.add(FT); mostra(daTela(FT, GRUPOS_AT) ? 'vAtend' : 'vResolver'); return render(); }
     if (el.dataset.qa) {
       const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
@@ -1447,7 +1534,7 @@
     if (el.dataset.adn) { const ci = +el.dataset.ci || 0; usarConta(ci); const i = el.dataset.adn.indexOf(':'); const op = el.dataset.adn.slice(0, i), id = el.dataset.adn.slice(i + 1);
       if (op === 'buscar') return ctl('adn', '', 'buscar', '', 'Procurar novos anúncios');
       const ct = contas()[ci], x = ct && ct.D && (ct.D.adn || []).find((y) => y.i === id);
-      if (op === 'ok') return confirma(`Criar no Shopee Ads o anúncio de "${x ? x.n : id}"${x ? ` (ROAS ${nf1(x.r)}, ${brl2(x.o)}/dia)` : ''}? Começa a gastar hoje.`, () => { if (x) x.s = 'criando'; render(); ctl('adn', id, 'ok', '', 'Criar anúncio'); });
+      if (op === 'ok') return confirma(`Criar no Shopee Ads o anúncio de "${x ? x.n : id}"? Começa a gastar hoje.` + (x ? imp([`orçamento ${brl2(x.o)}/dia (até ${brl2(x.o * 30)} em 30 dias)`, `meta de ROAS ${nf1(x.r)} (equilíbrio ${nf1(x.e)})`, `lucro ${brl2(x.l)} por unidade · ${x.q} venda(s) em 30 dias`]) : ''), () => { if (x) x.s = 'criando'; render(); ctl('adn', id, 'ok', '', 'Criar anúncio'); });
       if (x) x.s = 'recusada'; render(); return ctl('adn', id, 'nao', '', 'Recusar sugestão'); }
     if (el.dataset.ern != null) { SO_NL = el.dataset.ern === '1'; return render(); }
     if (el.dataset.er) { usarConta(+el.dataset.ci || 0); const i = el.dataset.er.indexOf(':'); const op = el.dataset.er.slice(0, i), id = el.dataset.er.slice(i + 1); marcaErro(+el.dataset.ci || 0, op, id); return ctl('er', id, op, '', op === 'lido' ? 'Erro lido' : 'Apagar erro'); }
@@ -1482,7 +1569,7 @@
     if (el.dataset.a === 'ad' && atual && atual.tipo === 'apr') { haptic(); return confirma('Desfazer este aprendizado? Ele sai do banco do Atendente.', () => sendRaw({ action: 'x', op: 'ad', key: atual.item.k, s: '' }, 'Desfazer aprendizado')); }
     if (el.dataset.df != null) return dataForte(D.cam.df);
     if (el.dataset.a === 'msave' && atual && atual.tipo === 'meta') { haptic(); const f = ($('mFat') || {}).value || '', l = ($('mLuc') || {}).value || ''; if (!String(f).trim()) return toast('Escreva o faturamento do mês.'); return sendRaw({ action: 'x', op: 'meta', key: '-', s: '', texto: `${f}|${l}` }, 'Salvar meta do mês'); }
-    if (['dfa', 'dfc', 'dfe'].includes(el.dataset.a) && atual && atual.tipo === 'df') { haptic(); const x = atual.item; const msg = { dfa: `Ligar o modo data forte? Orçamento +${x.pct}% em ${x.n} campanha(s), até ${money(x.ex)} a mais por dia, até ${quando(x.fim)}.`, dfc: 'Cancelar o plano de data forte?', dfe: 'Encerrar o modo data forte agora e voltar os orçamentos ao normal?' }[el.dataset.a]; return confirma(msg, () => sendRaw({ action: 'x', op: el.dataset.a, key: x.id, s: '' }, { dfa: 'Ligar data forte', dfc: 'Cancelar data forte', dfe: 'Encerrar data forte' }[el.dataset.a])); }
+    if (['dfa', 'dfc', 'dfe'].includes(el.dataset.a) && atual && atual.tipo === 'df') { haptic(); const x = atual.item; const msg = { dfa: `Ligar o modo data forte?` + imp([`orçamento +${x.pct}% em ${x.n} campanha(s)`, `até ${money(x.ex)} a mais por dia (teto ${money(x.teto)})`, `vale até ${quando(x.fim)}; depois tudo volta ao normal`, x.roas ? 'muda a meta de ROAS (a Shopee pode tirar a Proteção ROAS)' : '']), dfc: 'Cancelar o plano de data forte?', dfe: 'Encerrar o modo data forte agora e voltar os orçamentos ao normal?' }[el.dataset.a]; return confirma(msg, () => sendRaw({ action: 'x', op: el.dataset.a, key: x.id, s: '' }, { dfa: 'Ligar data forte', dfc: 'Cancelar data forte', dfe: 'Encerrar data forte' }[el.dataset.a])); }
     if (el.dataset.a === 'mlon' || el.dataset.a === 'mloff') { haptic(); return confirma(el.dataset.a === 'mlon' ? 'Ligar as respostas automáticas do Mercado Livre (perguntas, pós-venda e reclamações)? Ele responde sozinho com o banco e as regras do Duoke; nas reclamações nunca devolve dinheiro nem autoriza devolução sozinho.' : 'Desligar as respostas automáticas do Mercado Livre?', () => sendRaw({ action: 'x', op: el.dataset.a, key: '-', s: '' }, el.dataset.a === 'mlon' ? 'Ligar respostas do ML' : 'Desligar respostas do ML')); }
     if ((el.dataset.a === 'mdr' || el.dataset.a === 'mdv') && atual && atual.tipo === 'med') { haptic(); return el.dataset.a === 'mdr' ? confirma('Rodar o médico agora? Ele confere tudo e conserta o que der.', () => sendRaw({ action: 'x', op: 'mdr', key: '-', s: '' }, 'Rodar o médico')) : sendRaw({ action: 'x', op: 'mdv', key: '-', s: '' }, 'Marcar médico como visto'); }
     if (el.dataset.ped != null) return pedido(D.ped.l[+el.dataset.ped]);
@@ -1506,7 +1593,7 @@
   document.addEventListener('input', (e) => {
     const id = e.target && e.target.id; if (id !== 'busca' && id !== 'buscaM') return;
     BUSCA = e.target.value; const outro = document.getElementById(id === 'busca' ? 'buscaM' : 'busca'); if (outro) outro.value = BUSCA;
-    clearTimeout(buscaT); buscaT = setTimeout(() => { if (ABA !== 'vResolver') mostra('vResolver'); render(); const x = document.getElementById(id); if (x && document.activeElement !== x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 220);
+    clearTimeout(buscaT); buscaT = setTimeout(() => { if (ABA !== 'vResolver' && ABA !== 'vAtend') mostra('vResolver'); render(); const x = document.getElementById(id); if (x && document.activeElement !== x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 220);
   });
   document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { const x = document.getElementById('busca'); if (x && x.offsetParent) { e.preventDefault(); x.focus(); } } });
   document.addEventListener('change', (e) => {
