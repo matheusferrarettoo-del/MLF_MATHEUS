@@ -1364,6 +1364,7 @@
       <p><b>${money0(m.fat)}</b> de ${money0(m.mf)} · ${Math.round((m.fat || 0) / m.mf * 100)}% com ${m.tp}% do mês</p>${barra((m.fat || 0) / m.mf * 100, m.tp)}
       <small>${m.sit === 'batida' ? 'Meta batida!' : `Precisa de ${money0(m.pd)}/dia · no ritmo atual fecha em ${money0(m.proj)}`}</small></button>`;
   }
+  const CSK_AB = {};
   function crescer() {
     const cs = contas();
     let h = `<div class="pg"><h1>Crescer</h1><p>Meta do mês, orçamento de Ads, datas de campanha e concorrência.</p></div>`;
@@ -1372,6 +1373,19 @@
     const multi = com.length > 1;
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // Central 5.12: estágio de vida dos SKUs + faixa da conta (só classificação)
+      const csk = (ct.D || {}).cs;
+      if (csk) {
+        const EST = { vac: ['🐄', 'Vaca leiteira', 'curva A · proteger margem'], tra: ['🚀', 'Tração', 'curva B/C · escalar'], inc: ['🥚', 'Incubação', 'até 10 vendas · validar'], zum: ['🧟', 'Zumbi', 'parado 30+ dias'] };
+        const ab = CSK_AB[ci] || '';
+        h += `<div class="card csk"><div class="cardhead"><h4>🧬 Estágio dos SKUs</h4><span class="tag">${esc(ha(csk.at))}</span></div>
+          <div class="kv"><span>Faixa da conta</span><b>${esc(csk.f.n)} · ${money0(csk.f.fat)} em 30 dias</b></div>
+          <p class="hint2">Foco desta faixa: ${esc(csk.f.foco)}${csk.f.ant ? ` (mudou de ${esc(csk.f.ant)})` : ''}</p>
+          <div class="csk-g">${Object.entries(EST).map(([k, e]) => `<button class="csk-b ${k}${ab === k ? ' on' : ''}" data-csk="${ci}:${k}"><span>${e[0]}</span><b>${(csk.c || {})[k] || 0}</b><small>${e[1]}</small></button>`).join('')}</div>
+          ${ab ? `<div class="csk-l"><p class="hint2">${EST[ab][0]} ${EST[ab][1]}: ${EST[ab][2]}${((csk.c || {})[ab] || 0) > 10 ? ' · mostrando os 10 primeiros' : ''}</p>${((csk.l || {})[ab] || []).map((x) => `<div class="kv"><span><b>${esc(x.s)}</b><small>${esc(x.n)}</small></span><small>${esc(x.m || '')}</small></div>`).join('') || '<p class="hint2">Nenhum SKU aqui.</p>'}</div>` : ''}
+          ${(csk.md || []).length ? `<p class="hint2">Mudaram de estágio: ${csk.md.map((x) => `${esc(x.s)} ${EST[x.de] ? EST[x.de][0] : ''}→${EST[x.pa] ? EST[x.pa][0] : ''}`).join(' · ')}</p>` : ''}
+          <p class="hint2">Por enquanto é só a classificação: os robôs ainda tratam todos os SKUs igual.</p></div>`;
+      }
       // meta
       const m = g.meta;
       if (m) {
@@ -1556,6 +1570,7 @@
     if (el.dataset.ci != null && (el.dataset.ag || el.dataset.agg)) usarConta(+el.dataset.ci);
     if (el.dataset.agg) { const i = el.dataset.agg.lastIndexOf(':'); const ids = el.dataset.agg.slice(0, i).split(','), a = el.dataset.agg.slice(i + 1); const rot = (a === 'pausar' ? 'Pausar' : 'Retomar') + ` ${ids.length} horário(s)`; return confirma(rot + '?', () => ids.forEach((id) => ctl('ag', id, a, '', rot))); }
     if (el.dataset.ag) { const i = el.dataset.ag.lastIndexOf(':'); const id = el.dataset.ag.slice(0, i), a = el.dataset.ag.slice(i + 1); const t = (((contas()[CX] || {}).D || {}).ag || []).find((x) => x.i === id) || {}; const rot = { rodar: 'Rodar agora', pausar: 'Pausar', retomar: 'Retomar', apagar: 'Apagar' }[a] + ': ' + (t.t || '') + ' ' + (t.h || ''); return a === 'pausar' || a === 'retomar' ? ctl('ag', id, a, '', rot) : confirma(rot + '?', () => ctl('ag', id, a, '', rot)); }
+    if (el.dataset.csk) { const [ci, k] = el.dataset.csk.split(':'); CSK_AB[ci] = CSK_AB[ci] === k ? '' : k; render(); return; }
     if (el.dataset.au) { const on = el.dataset.on === '1'; const a = ((((contas()[CX] || {}).D || {}).rb || {}).it || []).find((x) => x.i === el.dataset.au) || {}; const rot = `${on ? 'Desligar' : 'Ligar'}: ${a.n || el.dataset.au}`; return on && !a.r ? ctl('au', el.dataset.au, '0', '', rot) : confirma(rot + '?', () => ctl('au', el.dataset.au, on ? '0' : '1', '', rot)); }
     if (el.dataset.a2 === 'refresh') { haptic(); if (MODO === 'fb') { contas().forEach((ct, i) => { if (online(ct)) filaEnviar({ v: 1, action: 'refresh' }, 'Atualizar dados', i); }); return atualizar(); } return sendRaw({ action: 'refresh' }); }
     if (el.dataset.a2 === 'agc') { const t = ($('fAg').value || '').trim(); if (!t) return alert('Escreva o que agendar e o horário. Ex.: rode o olist todo dia às 07:00 e às 14:00'); return confirma(`Agendar em ${(contas()[CX] || {}).nome}:\n"${t}"?`, () => ctl('agc', '', '', t, 'Agendar: ' + t.slice(0, 50))); }
