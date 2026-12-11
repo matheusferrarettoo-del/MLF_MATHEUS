@@ -1284,7 +1284,8 @@
     if (rb.oq) { const o = rb.oq, AC = { rodar: '▶', repetir: '🔁', duplicar: '📑' };
       h += `<div class="card orq"><div class="rbh"><span class="rbd ${o.o ? 'g' : ''}"></span><b>🧠 Gerente orquestrador</b><button class="sw ${o.o ? 'on' : ''}" data-au="orquestrador" data-on="${o.o}" aria-label="${o.o ? 'Pausar' : 'Ligar'}"><i></i></button></div>
         <small class="rbdesc">Um robô por vez em cada loja, por prioridade. Repete quem falhou. Tempo livre ${o.d ? 'vira duplicação de anúncios' : 'fica parado (duplicar no tempo livre está desligado)'}.</small>
-        <div class="rbk"><span><small>Trabalhando agora</small><b>${o.ag ? esc(o.ag.n) : o.o ? 'ninguém (livre)' : '—'}</b></span><span><small>Próximo</small><b>${o.px && o.px[0] ? esc(o.px[0].n) : '—'}</b></span><span><small>Tempo livre hoje</small><b>${o.oc} min</b></span></div>
+        <div class="rbk"><span><small>Shopee agora</small><b>${o.ag ? esc(o.ag.n) : o.o ? 'livre' : '—'}</b></span><span><small>Mercado Livre agora</small><b>${o.ml ? esc(o.ml) : 'livre'}</b></span><span><small>IA agora</small><b>${o.ia ? esc(o.ia) : 'livre'}</b></span><span><small>Próximo</small><b>${o.px && o.px[0] ? esc(o.px[0].n) : '—'}</b></span><span><small>Tempo livre hoje</small><b>${o.oc} min</b></span></div>
+        ${(o.fq || []).length ? `<p class="hint2">⏳ Na fila: ${o.fq.map((x) => esc(x.n)).join(' · ')}</p>` : ''}
         ${(o.lg || []).length ? `<div class="orql">${o.lg.map((x) => `<p>${AC[x.a] || '•'} <b>${esc(ha(x.at))}</b> ${esc(x.j)} — ${esc(x.m)}</p>`).join('')}</div>` : ''}</div>`; }
     if (!novo) h += `<p class="hint2">Última e próxima execução e os erros por robô aparecem depois que a extensão deste computador for atualizada (6.9.24).</p>`;
     // lista
