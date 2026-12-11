@@ -1411,11 +1411,11 @@
             ${ln('− Taxas da Shopee' + pct(x.tx), x.tx != null ? -x.tx : null, 'tr', 'comissão, serviço, transação e campanha')}
             ${x.af ? ln('− Afiliados' + pct(x.af), -x.af, 'tr') : ''}
             ${ln('− Frete que ficou com você' + pct(x.fr || 0), x.fr != null ? -x.fr : null, 'tr')}
-            ${ln('− Custo dos produtos (Entrada)' + pct(x.cu || 0), x.cu != null ? -x.cu : null, 'tr', m.cob != null && m.cob < 100 ? `só das vendas com custo cadastrado (${m.cob}% das unidades)` : 'Entrada do Catálogo de SKUs × unidades')}
+            ${ln('− Custo dos produtos (Entrada)' + pct(x.cu || 0), x.cu != null ? -x.cu : null, 'tr', m.cv != null && m.cv < 100 ? `só das vendas com custo cadastrado (${m.cv}% das unidades)` : 'Entrada do Catálogo de SKUs × unidades')}
             ${ln('= Contribuição antes do Ads', x.ct, x.ct >= 0 ? 'tg' : 'tr')}
             ${ln('− Ads do mês' + pct(x.ad || 0), x.ad != null ? -x.ad : null, 'tr', x.af2 || '')}
             ${ln('= Lucro depois dos Ads', m.luc, (m.luc || 0) >= 0 ? 'tg' : 'tr', m.lc ? '' : 'estimado pela margem das vendas com custo cadastrado')}
-            ${m.cob != null && m.cob < 100 ? `<p class="hint2">⚠️ ${100 - m.cob}% das unidades vendidas não têm Entrada no Catálogo de SKUs: o lucro é estimado.${(x.sc || []).length ? ' Maiores sem custo: ' + x.sc.map((y) => `${esc(y.s || y.n)} (${money0(y.r)})`).join(' · ') : ''}</p>` : ''}
+            ${m.cv != null && m.cv < 100 ? `<p class="hint2">⚠️ ${100 - m.cv}% das unidades vendidas não têm Entrada no Catálogo de SKUs: o lucro é estimado.${(x.sc || []).length ? ' Maiores sem custo: ' + x.sc.map((y) => `${esc(y.s || y.n)} (${money0(y.r)})`).join(' · ') : ''}</p>` : ''}
             ${(x.ng || []).length ? `<h3>SKUs COM CONTRIBUIÇÃO NEGATIVA (antes do Ads)</h3>${x.ng.map((y) => `<div class="kv"><span><b>${esc(y.s || '—')}</b><small>${esc(y.n)} · ${y.u} un · vendeu ${money0(y.r)}</small></span><b class="tr">${money0(y.c)}</b></div>`).join('')}<p class="hint2">Vendem abaixo do custo + taxas: confira a Entrada e o preço desses SKUs.</p>` : ''}
           </div>`;
         }
