@@ -1408,7 +1408,7 @@
           const pct = (v) => (x.fat ? ` (${Math.round(v / x.fat * 100)}%)` : '');
           h += `<div class="card rx"><div class="cardhead"><h4>🔍 Raio-x do lucro · ${esc(m.nm)}</h4>${m.mg != null ? `<span class="tag ${m.mg >= 0 ? 'g' : 'r'}">margem ${String(Math.round(m.mg * 1000) / 10).replace('.', ',')}%</span>` : ''}</div>
             ${ln('Faturamento (Shopee)', x.fat, '', `${m.ped || 0} pedidos`)}
-            ${ln('− Taxas da Shopee' + pct(x.tx), x.tx != null ? -x.tx : null, 'tr', 'comissão, serviço, transação e campanha')}
+            ${ln('− Taxas da Shopee' + pct(x.tx), x.tx != null ? -x.tx : null, 'tr', x.txd ? `comissão ${money0(x.txd[0])} · serviço ${money0(x.txd[1])} · transação ${money0(x.txd[2])}${x.txd[3] ? ` · campanha ${money0(x.txd[3])}` : ''}${x.un ? ` · ${money(x.tx / x.un)} por unidade` : ''}` : 'comissão, serviço, transação e campanha')}
             ${x.af ? ln('− Afiliados' + pct(x.af), -x.af, 'tr') : ''}
             ${ln('− Frete que ficou com você' + pct(x.fr || 0), x.fr != null ? -x.fr : null, 'tr')}
             ${ln('− Custo dos produtos (Entrada)' + pct(x.cu || 0), x.cu != null ? -x.cu : null, 'tr', m.cv != null && m.cv < 100 ? `só das vendas com custo cadastrado (${m.cv}% das unidades)` : 'Entrada do Catálogo de SKUs × unidades')}
@@ -1417,6 +1417,7 @@
             ${ln('= Lucro depois dos Ads', m.luc, (m.luc || 0) >= 0 ? 'tg' : 'tr', m.lc ? '' : 'estimado pela margem das vendas com custo cadastrado')}
             ${m.cv != null && m.cv < 100 ? `<p class="hint2">⚠️ ${100 - m.cv}% das unidades vendidas não têm Entrada no Catálogo de SKUs: o lucro é estimado.${(x.sc || []).length ? ' Maiores sem custo: ' + x.sc.map((y) => `${esc(y.s || y.n)} (${money0(y.r)})`).join(' · ') : ''}</p>` : ''}
             ${(x.ng || []).length ? `<h3>SKUs COM CONTRIBUIÇÃO NEGATIVA (antes do Ads)</h3>${x.ng.map((y) => `<div class="kv"><span><b>${esc(y.s || '—')}</b><small>${esc(y.n)} · ${y.u} un · vendeu ${money0(y.r)}</small></span><b class="tr">${money0(y.c)}</b></div>`).join('')}<p class="hint2">Vendem abaixo do custo + taxas: confira a Entrada e o preço desses SKUs.</p>` : ''}
+            <p class="hint2">Pedido a pedido: Desempenho (no computador) → 📥 Extrato por pedido (Excel).</p>
           </div>`;
         }
       }
