@@ -956,8 +956,8 @@
     const vendas = mt + sr, pedidos = mv + so;
     // Central 5.11: PAINEL EXECUTIVO
     const tudo = fila(), apr = tudo.filter((x) => daTela(x.tp, GRUPOS_AP)), atd = tudo.filter((x) => daTela(x.tp, GRUPOS_AT));
-    let fatM = 0, lucM = 0, temLuc = false, metaM = 0, pend = 0, etq = 0, mesNm = '';
-    for (const ct of cs) { const m = ((ct.D || {}).gr || {}).meta; if (m && m.fat != null) { fatM += +m.fat || 0; metaM += +m.mf || 0; mesNm = mesNm || m.nm || ''; if (m.luc != null && m.fat > 0) { lucM += +m.luc || 0; temLuc = true; } } const pd = (ct.D || {}).ped; if (pd) { pend += +pd.total || 0; etq += (pd.l || []).filter((x) => x.st === 'p' && !x.et).length; } }
+    let fatM = 0, lucM = 0, temLuc = false, parcialLuc = false, metaM = 0, pend = 0, etq = 0, mesNm = '';
+    for (const ct of cs) { const m = ((ct.D || {}).gr || {}).meta; if (m && m.fat != null) { fatM += +m.fat || 0; metaM += +m.mf || 0; mesNm = mesNm || m.nm || ''; if (m.luc != null && m.fat > 0) { lucM += m.mg != null ? m.mg * m.fat : +m.luc || 0; temLuc = true; if (m.lc === false) parcialLuc = true; } } const pd = (ct.D || {}).ped; if (pd) { pend += +pd.total || 0; etq += (pd.l || []).filter((x) => x.st === 'p' && !x.et).length; } }
     const marg = temLuc && fatM > 0 ? lucM / fatM : null; // margem depois dos Ads, do mês (Shopee)
     const lucro = marg != null ? vendas * marg - 0 : null;
     const alertas = [];
@@ -968,7 +968,7 @@
       <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas do dia</small><b>${money0(vendas)}</b>${temA ? varTxt(varPct(vendas, vA), 'vs ontem até agora') : dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
       <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos recebidos</small><b>${pedidos}</b>${temA ? varTxt(varPct(pedidos, pA), 'vs ontem até agora') : dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
       <button class="kpi t" data-tab="vCresc"><div class="ic">${IC.chart}</div><small>Faturamento${mesNm ? ' de ' + esc(mesNm) : ' do mês'}</small><b>${fatM ? money0(fatM) : '—'}</b><span>${metaM ? Math.round(fatM / metaM * 100) + '% da meta de ' + money0(metaM) : 'Shopee · defina a meta em Crescer'}</span><i class="go">${IC.chev}</i></button>
-      <div class="kpi g"><div class="ic">${IC.dollar}</div><small>Lucro estimado (hoje)</small><b>${lucro != null ? money0(lucro) : '—'}</b><span>${marg != null ? `margem do mês depois dos Ads: ${Math.round(marg * 100)}%` : 'sem lucro do mês ainda (Crescer → meta)'}</span></div>
+      <div class="kpi g"><div class="ic">${IC.dollar}</div><small>Lucro estimado (hoje)</small><b>${lucro != null ? money0(lucro) : '—'}</b><span>${marg != null ? `margem do mês depois dos Ads: ${Math.round(marg * 100)}%${parcialLuc ? ' (estimada)' : ''}` : 'sem lucro do mês ainda (Crescer → meta)'}</span></div>
       <div class="kpi r"><div class="ic">${IC.target}</div><small>Investimento em Ads (hoje)</small><b>${ac ? money0(ac) : '—'}</b><span>${ac ? `ROAS ${(ag / ac).toFixed(1).replace('.', ',')} · ${money0(ag)} em vendas` : adsH ? 'nenhum gasto hoje ainda' : 'atualize a extensão (6.9.24) para ver o Ads de hoje'}</span></div>
       <button class="kpi b" ${pend ? reg(() => lista('ped'), CX) : 'data-info="1"'}><div class="ic">${IC.print}</div><small>Pedidos pendentes</small><b>${pend}</b><span>${pend ? `Shopee esperando envio · ${etq} etiqueta(s) por imprimir` : 'nenhum pedido esperando envio'}</span>${pend ? `<i class="go">${IC.chev}</i>` : ''}</button></div>`;
     h += `<div class="card alertas"><div class="cardhead"><h4>🚨 Alertas importantes${alertas.length ? ` (${alertas.length})` : ''}</h4></div>${alertas.length ? alertas.slice(0, 8).map(([e, t, at]) => `<button class="alrow" ${at || 'data-info="1"'}><span>${e}</span><b>${esc(t)}</b>${at ? `<i>${IC.chev}</i>` : ''}</button>`).join('') + (alertas.length > 8 ? `<small>… e mais ${alertas.length - 8}</small>` : '') : '<p>🟢 Nada urgente agora.</p>'}</div>`;
@@ -1401,6 +1401,24 @@
         } else if (m.fat != null) {
           h += `<div class="card"><div class="cardhead"><h4>🎯 Meta de ${esc(m.nm)}</h4><span class="tag">sem meta</span></div><p>Até agora: <b>${money0(m.fat)}</b> em ${m.ped || 0} pedidos. No ritmo atual o mês fecha em <b>${money0(m.proj)}</b>.</p><div class="row2"><button class="btn ok" ${reg(() => metaForm(m), ci)}>🎯 Definir a meta do mês</button></div></div>`;
         } else if (m.err) h += `<div class="card"><h3>META DO MÊS</h3><p>${esc(m.err)}</p></div>`;
+        // Central 5.12: raio-x do lucro do mês (de onde vem o número)
+        const x = m.rx;
+        if (x && x.fat) {
+          const ln = (rot, v, cls, dica) => `<div class="kv"><span>${rot}${dica ? `<small>${esc(dica)}</small>` : ''}</span><b class="${cls || ''}">${v == null ? '—' : money0(v)}</b></div>`;
+          const pct = (v) => (x.fat ? ` (${Math.round(v / x.fat * 100)}%)` : '');
+          h += `<div class="card rx"><div class="cardhead"><h4>🔍 Raio-x do lucro · ${esc(m.nm)}</h4>${m.mg != null ? `<span class="tag ${m.mg >= 0 ? 'g' : 'r'}">margem ${String(Math.round(m.mg * 1000) / 10).replace('.', ',')}%</span>` : ''}</div>
+            ${ln('Faturamento (Shopee)', x.fat, '', `${m.ped || 0} pedidos`)}
+            ${ln('− Taxas da Shopee' + pct(x.tx), x.tx != null ? -x.tx : null, 'tr', 'comissão, serviço, transação e campanha')}
+            ${x.af ? ln('− Afiliados' + pct(x.af), -x.af, 'tr') : ''}
+            ${ln('− Frete que ficou com você' + pct(x.fr || 0), x.fr != null ? -x.fr : null, 'tr')}
+            ${ln('− Custo dos produtos (Entrada)' + pct(x.cu || 0), x.cu != null ? -x.cu : null, 'tr', m.cob != null && m.cob < 100 ? `só das vendas com custo cadastrado (${m.cob}% das unidades)` : 'Entrada do Catálogo de SKUs × unidades')}
+            ${ln('= Contribuição antes do Ads', x.ct, x.ct >= 0 ? 'tg' : 'tr')}
+            ${ln('− Ads do mês' + pct(x.ad || 0), x.ad != null ? -x.ad : null, 'tr', x.af2 || '')}
+            ${ln('= Lucro depois dos Ads', m.luc, (m.luc || 0) >= 0 ? 'tg' : 'tr', m.lc ? '' : 'estimado pela margem das vendas com custo cadastrado')}
+            ${m.cob != null && m.cob < 100 ? `<p class="hint2">⚠️ ${100 - m.cob}% das unidades vendidas não têm Entrada no Catálogo de SKUs: o lucro é estimado.${(x.sc || []).length ? ' Maiores sem custo: ' + x.sc.map((y) => `${esc(y.s || y.n)} (${money0(y.r)})`).join(' · ') : ''}</p>` : ''}
+            ${(x.ng || []).length ? `<h3>SKUs COM CONTRIBUIÇÃO NEGATIVA (antes do Ads)</h3>${x.ng.map((y) => `<div class="kv"><span><b>${esc(y.s || '—')}</b><small>${esc(y.n)} · ${y.u} un · vendeu ${money0(y.r)}</small></span><b class="tr">${money0(y.c)}</b></div>`).join('')}<p class="hint2">Vendem abaixo do custo + taxas: confira a Entrada e o preço desses SKUs.</p>` : ''}
+          </div>`;
+        }
       }
       // orçamento de Ads
       const o = g.orc;
