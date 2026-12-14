@@ -628,7 +628,7 @@
   function orcDet(o, ci) {
     det('orc', { ...o, ci }, `<div class="card"><h3>ORÇAMENTO DE ADS · SHOPEE</h3><div class="big">${o.mud} campanha(s) a mudar</div><p>Calculado ${ha(o.at)}.</p></div>
       <div class="card"><h3>IMPACTO</h3><div class="kv"><span>Distribuído entre as campanhas</span><b>${money0(o.aloc)}/dia</b></div><div class="kv"><span>Limite de hoje</span><b>${money0(o.lim)}/dia</b></div><div class="kv"><span>Gasto no período</span><b>${money0(o.gasto)} de ${money0(o.max)}</b></div><div class="kv"><span>Saldo</span><b>${money0(o.saldo)}</b></div>
-      ${o.grp ? [['v', '🏆 Vencedores'], ['c', '🌱 Crescimento'], ['t', '🧪 Testes'], ['f', '⚠️ Sem retorno (sugestão: pausar)']].map(([k, n]) => `<div class="kv"><span>${n}</span><b>${o.grp[k][0]}${k === 'f' ? '' : ' · ' + money0(o.grp[k][1]) + '/dia'}</b></div>`).join('') : ''}</div>
+      ${o.grp ? [['v', '🏆 Vencedores'], ['c', '🌱 Crescimento'], ['t', '🧪 Testes'], ['f', '⚠️ Sem retorno (sugestão: pausar)'], ['z', '🧟 SKU Zumbi (pausar ao aplicar)']].filter(([k]) => o.grp[k]).map(([k, n]) => `<div class="kv"><span>${n}</span><b>${o.grp[k][0]}${k === 'f' || k === 'z' ? '' : ' · ' + money0(o.grp[k][1]) + '/dia'}</b></div>`).join('') : ''}</div>
       <div class="acts"><button class="btn ok" data-a="oa">📊 Aplicar orçamentos</button><button class="btn s" data-a="or">↻ Recalcular</button></div>`);
   }
   function nfeDet(d, ci, n) {
@@ -1462,7 +1462,12 @@
           <div class="csk-g">${Object.entries(EST).map(([k, e]) => `<button class="csk-b ${k}${ab === k ? ' on' : ''}" data-csk="${ci}:${k}"><span>${e[0]}</span><b>${(csk.c || {})[k] || 0}</b><small>${e[1]}</small></button>`).join('')}</div>
           ${ab ? `<div class="csk-l"><p class="hint2">${EST[ab][0]} ${EST[ab][1]}: ${EST[ab][2]}${((csk.c || {})[ab] || 0) > 10 ? ' · mostrando os 10 primeiros' : ''}</p>${((csk.l || {})[ab] || []).map((x) => `<div class="kv"><span><b>${esc(x.s)}</b><small>${esc(x.n)}</small></span><small>${esc(x.m || '')}</small></div>`).join('') || '<p class="hint2">Nenhum SKU aqui.</p>'}</div>` : ''}
           ${(csk.md || []).length ? `<p class="hint2">Mudaram de estágio: ${csk.md.map((x) => `${esc(x.s)} ${EST[x.de] ? EST[x.de][0] : ''}→${EST[x.pa] ? EST[x.pa][0] : ''}`).join(' · ')}</p>` : ''}
-          <p class="hint2">Por enquanto é só a classificação: os robôs ainda tratam todos os SKUs igual.</p></div>`;
+          ${csk.h ? (() => { const m = csk.h, se = m.serie || [], p0 = se[0], p1 = se[se.length - 1], dv = (i) => (p0 && p1 ? (p1[i] - p0[i] >= 0 ? '+' : '') + (p1[i] - p0[i]) : '');
+            return `<div style="margin-top:8px"><b style="font-size:13px">📈 Evolução${se.length > 1 ? ` (${se.length} dia(s) de histórico)` : ''}</b>
+              ${se.length > 1 ? `<div class="kv"><span>De ${esc(p0[0].slice(8, 10) + '/' + p0[0].slice(5, 7))} a ${esc(p1[0].slice(8, 10) + '/' + p1[0].slice(5, 7))}</span><b>🐄 ${dv(1)} · 🚀 ${dv(2)} · 🥚 ${dv(3)} · 🧟 ${dv(4)}</b></div>` : '<p class="hint2">O histórico começou agora: a evolução aparece a partir de amanhã.</p>'}
+              <div class="kv"><span>Últimos 30 dias</span><b>${m.subiram30} subiram · ${m.viraramZumbi30} viraram zumbi · ${m.zumbiVoltou30} zumbi(s) voltaram</b></div>
+              ${m.graduacao ? `<div class="kv"><span>Incubação que vira Tração em até 45 dias</span><b>${m.graduacao.pct}% (${m.graduacao.grad} de ${m.graduacao.de})</b></div>` : '<p class="hint2">A taxa de graduação da incubação aparece depois de 45 dias de histórico.</p>'}</div>`; })() : ''}
+          <p class="hint2">${csk.ac ? `Robôs pelo estágio: ${[csk.ac.d ? 'pulverização só duplica Tração e Vaca leiteira' : '', csk.ac.z ? 'Zumbi fora do Shopee Ads' : '', csk.ac.v ? 'Vaca leiteira só muda com a sua aprovação' : ''].filter(Boolean).join(' · ')}.` : 'Os robôs ainda tratam todos os SKUs igual (regras pelo estágio desligadas).'}</p></div>`;
       }
       // meta
       const m = g.meta;
