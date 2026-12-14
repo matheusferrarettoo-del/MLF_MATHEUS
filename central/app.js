@@ -637,12 +637,30 @@
       <div class="card"><h3>PEDIDOS</h3>${l.slice(0, 15).map((x) => `<div class="kv"><span>${esc(x.sn)}<br><small style="color:var(--muted)">${esc(x.nm || '')}</small></span><b>${money(x.v)}</b></div>`).join('')}${l.length > 15 ? `<p class="hint2">… e mais ${l.length - 15}.</p>` : ''}</div>
       <div class="acts"><button class="btn ok" data-a="nfa">🧾 Gerar as NF-e</button></div>`);
   }
+  // Central 5.14: violações com correção esperando aprovação e produto padronizado (SSP) para aprovar
+  const VIO_NOME = { categoria: 'Categoria', titulo: 'Título', descricao: 'Descrição', ficha: 'Ficha técnica', imagem: 'Fotos', preco: 'Preço', duplicado: 'Anúncio duplicado', proibido: 'Produto proibido', outro: 'Outro' };
+  function violDet(x, ci) {
+    const pz = x.pz ? (x.pz - Date.now()) / 864e5 : null;
+    const nAuto = x.f.filter((f) => f[4]).length;
+    det('vio', { ...x, ci }, `<div class="card"><h3>VIOLAÇÃO · SHOPEE</h3><div class="big" style="font-size:16px">${esc(x.n)}</div><p>${x.f.length} correção(ões) esperando você${pz != null ? ` · ${pz <= 0 ? '<b style="color:var(--red)">prazo vencido</b>' : 'prazo em ' + Math.ceil(pz) + ' dia(s)'}` : ''}${x.lj ? ' · ' + esc(x.lj) : ''}</p></div>
+      <div class="card"><h3>O QUE A SHOPEE APONTOU E O QUE O ROBÔ FAZ</h3>${x.f.map(([, k, ac, rs, au]) => `<div class="kv" style="align-items:flex-start"><span><b>${esc(VIO_NOME[k] || k)}</b>${au ? ' <span class="tag g">automático</span>' : ' <span class="tag w">manual</span>'}<br><small style="color:var(--muted)">${esc(rs || '—')}</small>${ac ? `<br><small>→ ${esc(ac)}</small>` : ''}</span></div>`).join('')}
+      ${nAuto < x.f.length ? '<p class="hint2">As marcadas como "manual" o robô não consegue corrigir sozinho: ao aprovar, elas ficam na lista do computador para você resolver.</p>' : ''}</div>
+      <div class="acts"><button class="btn ok" data-a="vla">✅ Aprovar correção</button><button class="btn s" data-a="vlr">✖️ Recusar</button></div>
+      <div class="acts"><button class="btn s" data-a="vlt">✅ Aprovar todas as automáticas da conta</button></div>`);
+  }
+  function sspDet(x, ci) {
+    det('ssp', { ...x, ci }, `<div class="card"><h3>PRODUTO PADRONIZADO · SHOPEE</h3><div class="big" style="font-size:16px">${esc(x.t)}</div><p>Ligar o anúncio ao produto padronizado do catálogo da Shopee ajuda o algoritmo a identificar o item (busca e recomendações).${x.lj ? ' · ' + esc(x.lj) : ''}</p></div>
+      <div class="card"><h3>SUGESTÃO</h3>${x.m.map(([, vn, cn, mo]) => `<div class="kv" style="align-items:flex-start"><span>${vn ? `<b>${esc(vn)}</b> → ` : ''}${esc(cn)}<br><small style="color:var(--muted)">Por que não vinculou sozinho: ${esc(mo || '—')}</small></span></div>`).join('')}<p class="hint2">Confira se é exatamente o mesmo produto (quantidade, tamanho, cor). Dá para desfazer depois no computador.</p></div>
+      <div class="acts"><button class="btn ok" data-a="sspa">🧩 Vincular</button><button class="btn s" data-a="sspr">✖️ Não é o mesmo produto</button></div>`);
+  }
   function acaoX(a) {
     const { tipo, item: x } = atual;
     const txt = () => (($('fResp') || {}).value || '').trim();
     if (tipo === 'duv' && a === 'dr') { const t = txt(); if (t.length < 2) return alert('Escreva a resposta.'); return x2('dr', x.id, '', t); }
     if (tipo === 'rev') { if (a === 'ra') { const t = txt(); if (!t) return alert('A resposta está vazia.'); return confirma('Aprovar esta resposta da avaliação? Ela é publicada na próxima rodada.', () => x2('ra', x.k, x.s, t)); } return confirma('Descartar esta resposta?', () => x2('rd', x.k, x.s)); }
     if (tipo === 'adn') return; // botões data-adn
+    if (tipo === 'vio') { usarConta(x.ci); const ks = x.f.map((f) => f[0]).join(','); if (a === 'vlt') return confirma('Aprovar TODAS as correções automáticas de violação (categoria, título, descrição) pendentes nesta conta?', () => sendRaw({ action: 'x', op: 'vlt', key: '-', s: x.s }, 'Aprovar todas as violações')); return a === 'vla' ? confirma('Aprovar a correção desta violação?' + imp([`${x.f.length} correção(ões) em "${x.n}"`, 'o robô aplica nas próximas rodadas e avisa os erros no Telegram']), () => x2('vla', ks, x.s)) : confirma('Recusar a correção desta violação? Ela sai da lista.', () => x2('vlr', ks, x.s)); }
+    if (tipo === 'ssp') { usarConta(x.ci); return a === 'sspa' ? confirma(`Vincular "${x.t}" ao produto padronizado sugerido?`, () => x2('sspa', x.id, x.s)) : confirma('Recusar a sugestão? Ela volta a ser analisada só daqui a 30 dias.', () => x2('sspr', x.id, x.s)); }
     if (tipo === 'orc') { usarConta(x.ci); return a === 'oa' ? confirma(`Aplicar os orçamentos propostos na Shopee Ads?` + imp([`${x.mud} campanha(s) com orçamento novo`, `total distribuído: ${money0(x.aloc)}/dia (limite de hoje ${money0(x.lim)}/dia)`, x.grp && x.grp.f[0] ? `${x.grp.f[0]} campanha(s) sem retorno com sugestão de pausa` : '', `saldo de Ads: ${money0(x.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')) : sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'); }
     if (tipo === 'nfe') { usarConta(x.ci); return confirma(`Gerar as NF-e pela Shopee?` + imp([`${x.n} pedido(s) recebem nota fiscal emitida pela Shopee`, 'não dá para desfazer uma nota emitida (cancelamento é pela Shopee)']), () => ctl('qa', 'nfe', '', '', 'Gerar as NF-e pendentes pela Shopee')); }
     if (tipo === 'cmd') return a === 'ca' ? confirma(`Aprovar e executar o comando "${x.tx}"? Isso mexe na loja agora (dá para desfazer em Gerente → Comandos).` + imp([x.it ? `${x.it} anúncio(s) mudam` : '', x.ob ? 'objetivo: ' + x.ob : '', ...String(x.d || '').split('\n').filter(Boolean).slice(0, 4)]), () => x2('ca', x.id)) : confirma('Cancelar este comando?', () => x2('cc', x.id));
@@ -669,7 +687,7 @@
     const sem = (p, nome) => (p ? `<div class="kv"><span>${nome} · 7 dias</span><b>${money(p.r)} ${pct(p.r, p.ra)}</b></div><div class="kv"><span>pedidos 7 dias</span><b>${p.o} ${pct(p.o, p.oa)}</b></div>` : '');
     atual = null;
     if (!r) { $('dBody').innerHTML = D && !(D.v >= 2) ? velha() : vazio('Sem leitura do resumo agora. Toque em Atualizar dados.'); return mostra('vDet'); }
-    const pend = { atd: ((D.casos || []).length + ((D.atd || {}).duv || []).length + ((D.atd || {}).revN || 0)), pre: ((D.pre || {}).cmd || []).length + ((D.pre || {}).mlp ? 1 : 0), cam: ((D.cam || {}).cmd || []).length + ((D.cam || {}).lot || []).length + ((D.cam || {}).titN || 0), pl: pendPlano() };
+    const pend = { atd: ((D.casos || []).length + ((D.atd || {}).duv || []).length + ((D.atd || {}).revN || 0)), pre: ((D.pre || {}).cmd || []).length + ((D.pre || {}).mlp ? 1 : 0), cam: ((D.cam || {}).cmd || []).length + ((D.cam || {}).lot || []).length + ((D.cam || {}).titN || 0) + ((D.cam || {}).vio || []).length + ((D.cam || {}).ssp || []).length, pl: pendPlano() };
     $('dBody').innerHTML = `<div class="card"><h3>9 · RESUMO DIÁRIO DA OPERAÇÃO</h3><p>${esc(new Date(D.at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(new Date(D.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</p></div>
       <div class="card"><h3>VENDAS</h3>
         <div class="kv"><span>🟡 Mercado Livre hoje</span><b>${r.ml ? `${r.ml.v} venda(s) · ${money(r.ml.t)}` : r.mlOn ? '—' : 'desconectado'}</b></div>
@@ -866,6 +884,9 @@
       tp = 'pub';
       for (const x of cm.lot || []) add(1, `Lote de ${x.n} anúncio(s) novo(s)`, '', '<span class="tag w">Aprovar</span>', (x.it || []).slice(0, 3).join(' · '), () => lote(x), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
       for (const x of cm.tit || []) { const im = x.imp || {}; add(im.vd >= 20 ? 0 : im.vd >= 10 ? 1 : 2, TIT_NOME[x.o] || 'Título/descrição novos', im.vd ? '📈 +' + im.vd + '% vendas' : quando(x.at), `${(x.kw || []).length ? '<span class="tag g">+' + x.kw.length + ' palavra(s)</span>' : ''}${x.ok ? '' : '<span class="tag w">Revisar</span>'}`, x.de, () => titulo(x), 0, { mk: 'sp' }); }
+      // Central 5.14: violações e produto padronizado esperando aprovação
+      for (const x of cm.vio || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 72 ? 0 : 1, 'Violação: ' + x.n, x.f.length + ' correção(ões)', `<span class="tag ${h < 72 ? 'r' : 'w'}">${h <= 0 ? 'Prazo vencido' : h < 999 ? 'Prazo ' + Math.max(1, Math.ceil(h / 24)) + ' dia(s)' : 'Aprovar'}</span>${[...new Set(x.f.map((f) => VIO_NOME[f[1]] || f[1]))].join(', ')}`, x.f[0] ? x.f[0][3] : '', () => violDet(x, ci), 0, { mk: 'sp', venc: h <= 0 }); }
+      for (const x of cm.ssp || []) add(2, 'Produto padronizado: ' + x.t, '', '<span class="tag w">Aprovar</span>Shopee', x.m[0] ? '→ ' + x.m[0][2] : '', () => sspDet(x, ci), 0, { mk: 'sp' });
       // Central 5.11: Ads novos, orçamento de Ads e NF-e também entram na Central de aprovações
       tp = 'cam';
       for (const x of (d.adn || []).filter((y) => y.s === 'pendente' || y.s === 'erro')) add(1, 'Novo anúncio no Shopee Ads: ' + x.n, brl2(x.o) + '/dia', `<span class="tag w">Aprovar</span>${ADN_V[x.v] || ''}`, x.m || '', () => adnDet(x, ci), 0, { mk: 'sp' });
