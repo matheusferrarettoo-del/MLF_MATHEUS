@@ -1425,6 +1425,11 @@
     h += nichoCard(com);
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // Central 5.13: palavras buscadas que faltam no título + teste de capa
+      if (g.pw && (g.pw.it || []).length) {
+        h += `<div class="card"><div class="cardhead"><h4>🔎 Palavras buscadas que faltam no título</h4></div>${g.pw.it.map(([nm, ks, pr]) => `<div class="kv"><span>${esc(nm)}<br><small style="color:var(--muted)">${ks.map(([k, v]) => `${esc(k)} (${Number(v).toLocaleString('pt-BR')} buscas)`).join(' · ')}${pr ? ` · posição medida em “${esc(pr)}”` : ''}</small></span></div>`).join('')}<small>${g.pw.n} anúncio(s) lidos pela API (Shopee Ads), ${g.pw.nf} com palavras faltando. O robô de títulos recebe essas palavras e usa as que descrevem o produto.${g.pw.e ? ' Último erro: ' + esc(g.pw.e) : ''}</small></div>`;
+      } else if (g.pw && g.pw.e) h += `<div class="card"><small>🔎 Palavras buscadas: ${esc(g.pw.e)}</small></div>`;
+      if (g.tc) h += `<div class="card"><small>🖼️ Teste de capa: ${g.tc.feitos} capa(s) nova(s) no ar · ${g.tc.fila} na fila da IA${g.tc.erros ? ` · ${g.tc.erros} com erro` : ''}. O resultado aparece em “O que funciona na sua loja” → Testes com sorteio.</small></div>`;
       // Central 5.12: estágio de vida dos SKUs + faixa da conta (só classificação)
       const csk = (ct.D || {}).cs;
       if (csk) {
