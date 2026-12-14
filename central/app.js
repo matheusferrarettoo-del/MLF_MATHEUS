@@ -1374,12 +1374,55 @@
       <small>${m.sit === 'batida' ? 'Meta batida!' : `Precisa de ${money0(m.pd)}/dia · no ritmo atual fecha em ${money0(m.proj)}`}</small></button>`;
   }
   const CSK_AB = {};
+  // Central 5.13: mapa de nicho por categoria principal — junta as contas e sugere a divisão
+  function nichoSugere(contas) {
+    const cand = contas.map((c) => c.cats.filter((x) => x.fat > 0 || x.ped > 0).slice(0, 4));
+    let best = null;
+    const rec = (i, usados, soma, esc0) => {
+      if (i === contas.length) { if (!best || soma > best.soma) best = { soma, esc: esc0.slice() }; return; }
+      const ops = cand[i].filter((x) => !usados.has(x.id));
+      if (!ops.length) { esc0.push(null); rec(i + 1, usados, soma, esc0); esc0.pop(); return; }
+      for (const x of ops) { esc0.push(x); usados.add(x.id); rec(i + 1, usados, soma + x.fat, esc0); esc0.pop(); usados.delete(x.id); }
+    };
+    rec(0, new Set(), 0, []);
+    return best ? best.esc : [];
+  }
+  function nichoCard(com) {
+    const contas = com.filter((x) => x.g.ni && (x.g.ni.c || []).length).map(({ ct, g }) => {
+      const n = g.ni, tot = n.t[0] || 0;
+      return { nome: n.nm || ct.nome, dias: n.d, tot, ped: n.t[1], uv: n.t[2], cats: n.c.map(([id, nome, an, cv, uv, ped, fat, lu, fc, sub]) => ({ id, nome, an, cv, uv, ped, fat: +fat || 0, lu, fc, sub: sub || [], pct: tot > 0 ? (+fat || 0) / tot : 0, conv: uv > 0 ? ped / uv : null })) };
+    });
+    if (!contas.length) return '';
+    const pc = (v) => Math.round(v * 100) + '%', cv = (v) => (v == null ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%');
+    let h = `<div class="card"><div class="cardhead"><h4>🧭 Nicho por categoria (últimos 30 dias)</h4></div>`;
+    for (const c of contas) {
+      h += `<div style="margin:8px 0 4px"><b>${esc(c.nome)}</b> <small style="color:var(--muted)">${money0(c.tot)} · ${c.ped} pedido(s) · conversão ${cv(c.uv > 0 ? c.ped / c.uv : null)}</small></div>`;
+      h += c.cats.slice(0, 5).map((x) => `<div class="kv"><span>${esc(x.nome)}<br><small style="color:var(--muted)">${x.an} anúncio(s), ${x.cv} com venda · conversão ${cv(x.conv)}${x.fc > 0 ? ` · lucro antes do Ads ${money0(x.lu)}${x.fc < x.fat * 0.7 ? ' (custo em parte)' : ''}` : ''}</small></span><b>${pc(x.pct)}<small style="display:block;font-weight:600">${money0(x.fat)}</small></b></div>`).join('');
+    }
+    if (contas.length < 2) return h + `<small>Conecte as outras contas à Central (extensão atualizada em cada navegador) para o sistema sugerir a divisão de nicho entre elas.</small></div>`;
+    const esc0 = nichoSugere(contas);
+    const linhas = contas.map((c, i) => ({ c, x: esc0[i] })).filter((l) => l.x).sort((a, b) => b.x.pct - a.x.pct);
+    h += `<div style="margin-top:12px"><b style="font-size:14px">Sugestão de divisão</b><small style="display:block;color:var(--muted)">Cada conta fica com a categoria em que já fatura mais, sem repetir categoria entre contas. Nichar uma conta por vez, nesta ordem (a primeira é a de menor risco):</small></div>`;
+    linhas.forEach(({ c, x }, k) => {
+      const fora = c.tot - x.fat, resto = c.cats.filter((y) => y.id !== x.id), uvR = resto.reduce((s, y) => s + (+y.uv || 0), 0), pedR = resto.reduce((s, y) => s + (+y.ped || 0), 0);
+      const outras = contas.filter((o) => o !== c).map((o) => ({ o, y: o.cats.find((y) => y.id === x.id) })).filter((z) => z.y && z.y.uv > 0);
+      h += `<div class="kv" style="align-items:flex-start"><span><b>${k + 1}º · ${esc(c.nome)} → ${esc(x.nome)}</b><br><small style="color:var(--muted)">Já é ${pc(x.pct)} do faturamento da conta${x.pct < 0.3 ? ' (vocação fraca: confira se vale)' : ''}. Conversão nela ${cv(x.conv)} × ${cv(uvR > 0 ? pedR / uvR : null)} no resto da conta.`
+        + (x.sub.length ? ` Mundos de compra: ${x.sub.slice(0, 3).map((s) => esc(s[0])).join(', ')}.` : '')
+        + (fora > 0 ? ` Fora do nicho: ${money0(fora)} (${pc(c.tot > 0 ? fora / c.tot : 0)}) — novos anúncios dessas categorias passariam para a conta certa.` : '')
+        + (outras.length ? ` Mesma categoria nas outras contas: ${outras.map(({ o, y }) => `${esc(o.nome)} ${cv(y.conv)}`).join(' · ')}.` : '')
+        + `</small></span></div>`;
+    });
+    const sem = contas.filter((c, i) => !esc0[i]);
+    if (sem.length) h += `<small style="display:block">Sem categoria livre para: ${sem.map((c) => esc(c.nome)).join(', ')} (as categorias delas já ficaram com outra conta).</small>`;
+    return h + `<small style="display:block;margin-top:8px">Faturamento e lucro: pedidos da API oficial (lucro só onde há custo cadastrado, antes do Ads). Visitas e pedidos: coleta diária. Para medir o efeito, compare a conversão dos produtos da categoria na conta nichada com as outras contas, semana a semana.</small></div>`;
+  }
   function crescer() {
     const cs = contas();
     let h = `<div class="pg"><h1>Crescer</h1><p>Meta do mês, orçamento de Ads, datas de campanha e concorrência.</p></div>`;
     const com = cs.map((ct, ci) => ({ ct, ci, g: (ct.D || {}).gr })).filter((x) => x.g);
     if (!com.length) { $('vCresc').innerHTML = h + vazio(cs.length ? 'Atualize a extensão MLF BRASIL para a 6.9.23 ou mais nova neste computador: a aba Crescer aparece na próxima atualização da Central.' : 'Sem dados ainda.'); return; }
     const multi = com.length > 1;
+    h += nichoCard(com);
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
       // Central 5.12: estágio de vida dos SKUs + faixa da conta (só classificação)
