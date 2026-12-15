@@ -663,6 +663,12 @@
       <div class="card"><h3>REGRAS</h3><p class="hint2">${x.tp === 'preco' ? 'Passou pela trava de margem (confere de novo na hora de aplicar). Em 14 dias o sistema mede: se as vendas não melhorarem de forma clara, o preço volta sozinho ao anterior.' : 'Cupom só deste produto, aparece na página dele, termina sozinho em 7 dias. Passou pela trava de margem com o desconto cheio.'}</p></div>
       <div class="acts"><button class="btn ok" data-a="ppa">✅ Aprovar</button><button class="btn s" data-a="ppr">✖️ Recusar</button></div>`);
   }
+  function iffDet(x, ci) {
+    det('iff', { ...x, ci, k: 'iff:' + x.s }, `<div class="card"><h3>O QUE FALTA SABER · ${esc(x.s)}</h3>${x.a ? `<p>${esc(x.a)}</p>` : ''}<p class="hint2">Preencha o que souber (pode deixar em branco). Medidas com a unidade: 20 cm, 450 g. Vai para a ficha técnica do SKU e os robôs usam na próxima rodada.</p></div>
+      ${x.f.length ? `<div class="card"><h3>FICHA TÉCNICA</h3>${x.f.map(([id, lb, pq]) => `<label style="display:block;margin:8px 0"><b>${esc(lb)}</b><br><small style="color:var(--muted)">${esc(pq)}</small><input class="f" data-ifc="${esc(id)}" ${id === 'montagem' ? 'placeholder="Sim ou Não"' : ''} style="width:100%;margin-top:4px"></label>`).join('')}</div>` : ''}
+      ${x.q.length ? `<div class="card"><h3>PERGUNTAS DOS CLIENTES</h3>${x.q.map(([id, t]) => `<label style="display:block;margin:8px 0"><b>${esc(t)}</b><textarea class="f" rows="2" data-ifq="${esc(id)}" style="width:100%;margin-top:4px" placeholder="Resposta (vai para as fichas do Atendente)"></textarea></label>`).join('')}</div>` : ''}
+      <div class="acts"><button class="btn ok" data-a="iffs">💾 Gravar</button></div>`);
+  }
   function acaoX(a) {
     const { tipo, item: x } = atual;
     const txt = () => (($('fResp') || {}).value || '').trim();
@@ -670,6 +676,7 @@
     if (tipo === 'rev') { if (a === 'ra') { const t = txt(); if (!t) return alert('A resposta está vazia.'); return confirma('Aprovar esta resposta da avaliação? Ela é publicada na próxima rodada.', () => x2('ra', x.k, x.s, t)); } return confirma('Descartar esta resposta?', () => x2('rd', x.k, x.s)); }
     if (tipo === 'adn') return; // botões data-adn
     if (tipo === 'vio') { usarConta(x.ci); const ks = x.f.map((f) => f[0]).join(','); if (a === 'vlt') return confirma('Aprovar TODAS as correções automáticas de violação (categoria, título, descrição) pendentes nesta conta?', () => sendRaw({ action: 'x', op: 'vlt', key: '-', s: x.s }, 'Aprovar todas as violações')); return a === 'vla' ? confirma('Aprovar a correção desta violação?' + imp([`${x.f.length} correção(ões) em "${x.n}"`, 'o robô aplica nas próximas rodadas e avisa os erros no Telegram']), () => x2('vla', ks, x.s)) : confirma('Recusar a correção desta violação? Ela sai da lista.', () => x2('vlr', ks, x.s)); }
+    if (tipo === 'iff') { usarConta(x.ci); const c = {}, q = {}; document.querySelectorAll('[data-ifc]').forEach((i) => { const v = i.value.trim(); if (v) c[i.dataset.ifc] = v; }); document.querySelectorAll('[data-ifq]').forEach((i) => { const v = i.value.trim(); if (v) q[i.dataset.ifq] = v; }); if (!Object.keys(c).length && !Object.keys(q).length) return alert('Preencha pelo menos uma informação.'); const t = JSON.stringify({ c, q }); if (t.length > 1450) return alert('Respostas grandes demais: encurte as respostas das perguntas.'); return x2('iff', x.s, '', t); }
     if (tipo === 'pp') { usarConta(x.ci); return a === 'ppa' ? confirma(`Aplicar agora: ${PP_NOME[x.tp] || x.tp} em "${x.n}"?` + imp([x.r, x.tp === 'preco' ? 'se não melhorar as vendas em 14 dias, o preço volta sozinho' : 'cupom só deste produto, termina em 7 dias']), () => x2('ppa', x.id, x.s)) : confirma('Recusar? Esse anúncio fica 14 dias sem proposta desse tipo.', () => x2('ppr', x.id, x.s)); }
     if (tipo === 'ssp') { usarConta(x.ci); return a === 'sspa' ? confirma(`Vincular "${x.t}" ao produto padronizado sugerido?`, () => x2('sspa', x.id, x.s)) : confirma('Recusar a sugestão? Ela volta a ser analisada só daqui a 30 dias.', () => x2('sspr', x.id, x.s)); }
     if (tipo === 'orc') { usarConta(x.ci); return a === 'oa' ? confirma(`Aplicar os orçamentos propostos na Shopee Ads?` + imp([`${x.mud} campanha(s) com orçamento novo`, `total distribuído: ${money0(x.aloc)}/dia (limite de hoje ${money0(x.lim)}/dia)`, x.grp && x.grp.f[0] ? `${x.grp.f[0]} campanha(s) sem retorno com sugestão de pausa` : '', `saldo de Ads: ${money0(x.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')) : sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'); }
@@ -1458,6 +1465,10 @@
     h += nichoCard(com);
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // Central 5.18: o que falta saber dos SKUs (o sistema pede, você responde aqui ou na planilha do Catálogo)
+      if (g.if && (g.if.l || []).length) {
+        h += `<div class="card"><div class="cardhead"><h4>📋 O que falta saber dos seus SKUs</h4><span class="tag w">${g.if.n} info</span></div><p class="hint2">Informações que o sistema considera importantes para melhorar o anúncio e ainda não tem. Responda aqui ou baixe a planilha em Catálogo de SKUs → "Baixar planilha do que falta". ${g.if.t > g.if.l.length ? `Mostrando ${g.if.l.length} de ${g.if.t} SKUs (os de mais potencial).` : ''}</p>${g.if.l.map((x, i) => `<div class="kv" style="align-items:flex-start"><span><b>${esc(x.s)}</b>${x.a ? `<br><small style="color:var(--muted)">${esc(x.a)}</small>` : ''}<br><small>Falta: ${esc(x.f.map((f) => f[1]).slice(0, 5).join(', '))}${x.f.length > 5 ? '…' : ''}${x.q.length ? ` · ${x.q.length} pergunta(s) de cliente` : ''}</small></span><button class="btn s" data-iff="${ci}:${i}" style="flex:0 0 auto">Responder</button></div>`).join('')}</div>`;
+      }
       // Central 5.16: ciclo de crescimento — potencial, falha e melhor ação (pelo que funcionou na loja)
       if (g.cl && (g.cl.t || []).length) {
         const FI = { vendas_caindo: '↘️', ctr_baixo: '👀', pouca_impressao: '🔎', clique_sem_venda: '🏷️', carrinho_sem_compra: '🛒', vendeu_parou: '📉', sem_exposicao: '🚫', saudavel: '✅' };
@@ -1666,6 +1677,7 @@
     if (el.dataset.tab) { haptic(); if (el.dataset.tab !== ABA && (el.dataset.tab === 'vResolver' || el.dataset.tab === 'vAtend')) { SUB = ''; TOP = ''; FU = 0; SO_URG = false; } mostra(el.dataset.tab); return render(); }
     if (el.dataset.r != null) { const x = REG[+el.dataset.r]; if (!x) return; haptic(); usarConta(x.ci); return x.fn(); }
     if (el.dataset.cx != null) { usarConta(+el.dataset.cx); return render(); }
+    if (el.dataset.iff) { const [ci, i] = el.dataset.iff.split(':').map(Number); const g = ((contas()[ci] || {}).D || {}).gr || {}; const x = ((g.if || {}).l || [])[i]; if (!x) return; haptic(); usarConta(ci); return iffDet(x, ci); }
     if (el.dataset.top) { const k = el.dataset.top, on = !!el.closest('.topico.on'); ABERTO.delete(k); ABERTO.delete('-' + k); ABERTO.add(on ? '-' + k : k); return render(); }
     if (el.dataset.fu != null) { FU = +el.dataset.fu || 0; SO_URG = FU === 1; return render(); }
     if (el.dataset.msgf != null) { MSGF = el.dataset.msgf; return render(); }
