@@ -432,6 +432,7 @@
           <button class="btn w" data-a="texto">📨 Enviar exatamente</button>
           <button class="btn cs-sug" data-a="sug">💡 Sugerir outra resposta<small>(sem orientação)</small></button>
           <button class="btn cs-ok" data-a="ok">✔️ Já resolvi<small>(tirar da lista)</small></button>
+          ${!mk && /^Peças faltando/.test(c.mo || '') ? '<button class="btn s cs-full" data-a="mep">📦 Enviar a peça (Melhor Envio · vai para o carrinho)</button>' : ''}
           ${podeManual(c) ? `<button class="btn ${c.mn ? 'ok' : 's'} cs-full" data-a="manual">📘 Enviar manual de montagem${c.mn ? '' : ' (se houver)'}</button>` : ''}
         </div></div>`;
     mostra('vDet');
@@ -445,6 +446,7 @@
     if (a === 'enviar') return confirma(`Enviar o rascunho para ${c.cl} ${destino(c)}?`, () => sendRaw({ action: 'caso', op: 'enviar', code }));
     if (a === 'ajuste') { const t = ($('fAjuste').value || '').trim(); if (!t) return alert('Escreva o que mudar.'); return sendRaw({ action: 'caso', op: 'ajuste', code, texto: t }); }
     if (a === 'cancelar') return confirma('Descartar o rascunho?', () => sendRaw({ action: 'caso', op: 'cancelar', code }));
+    if (a === 'mep') return confirma(`Preparar o envio da peça para ${c.cl} pelo Melhor Envio?\n\nO sistema lê o endereço e a nota fiscal do pedido, cota o frete e manda as opções no Telegram. O envio escolhido vai para o CARRINHO do Melhor Envio: você paga e imprime lá.`, () => sendRaw({ action: 'caso', op: 'mep', code }));
     if (a === 'manual') { const t = ($('fComo').value || '').trim(); if (t.length > 350) return alert(`O texto tem ${t.length} caracteres. O limite é 350.`); if (/https?:\/\/|www\./i.test(t)) return alert('O Mercado Livre não aceita links.'); return confirma(`Enviar para ${c.cl} no pós-venda do Mercado Livre o manual de montagem cadastrado para o SKU do pedido?${t ? '\nTexto: "' + t + '"' : '\n(o texto da caixa acima vai junto; vazia = mensagem padrão)'}`, () => sendRaw({ action: 'caso', op: 'manual', code, texto: t })); }
   }
 
