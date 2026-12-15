@@ -653,6 +653,16 @@
       <div class="card"><h3>SUGESTÃO</h3>${x.m.map(([, vn, cn, mo]) => `<div class="kv" style="align-items:flex-start"><span>${vn ? `<b>${esc(vn)}</b> → ` : ''}${esc(cn)}<br><small style="color:var(--muted)">Por que não vinculou sozinho: ${esc(mo || '—')}</small></span></div>`).join('')}<p class="hint2">Confira se é exatamente o mesmo produto (quantidade, tamanho, cor). Dá para desfazer depois no computador.</p></div>
       <div class="acts"><button class="btn ok" data-a="sspa">🧩 Vincular</button><button class="btn s" data-a="sspr">✖️ Não é o mesmo produto</button></div>`);
   }
+  // Central 5.17: ciclo parte 2 — preço, cupom e frete com aprovação
+  const PP_NOME = { preco: '💲 Baixar preço', cupom: '🎟️ Cupom do produto', frete: '🚚 Cupom para o frete' };
+  function ppDet(x, ci) {
+    const h = Math.max(0, Math.round((x.ex - Date.now()) / 36e5));
+    det('pp', { ...x, ci }, `<div class="card"><h3>${esc(PP_NOME[x.tp] || x.tp)} · SHOPEE</h3><div class="big" style="font-size:16px">${esc(x.n)}</div><p><b>${esc(x.r)}</b>${x.lj ? ' · ' + esc(x.lj) : ''}</p><p class="hint2">Vence em ${h} h sem resposta.</p></div>
+      <div class="card"><h3>POR QUE</h3><p>${esc(x.q)}</p>${x.dg ? `<p class="hint2">${esc(x.dg)}</p>` : ''}</div>
+      ${x.l && x.l.length ? `<div class="card"><h3>PREÇO POR VARIAÇÃO</h3>${x.l.map(([n, de, para, liq]) => `<div class="kv"><span>${esc(n || 'anúncio')}${liq != null ? `<br><small style="color:var(--muted)">líquido com o preço novo: ${money(liq)}</small>` : ''}</span><b>${money(de)} → ${money(para)}</b></div>`).join('')}</div>` : ''}
+      <div class="card"><h3>REGRAS</h3><p class="hint2">${x.tp === 'preco' ? 'Passou pela trava de margem (confere de novo na hora de aplicar). Em 14 dias o sistema mede: se as vendas não melhorarem de forma clara, o preço volta sozinho ao anterior.' : 'Cupom só deste produto, aparece na página dele, termina sozinho em 7 dias. Passou pela trava de margem com o desconto cheio.'}</p></div>
+      <div class="acts"><button class="btn ok" data-a="ppa">✅ Aprovar</button><button class="btn s" data-a="ppr">✖️ Recusar</button></div>`);
+  }
   function acaoX(a) {
     const { tipo, item: x } = atual;
     const txt = () => (($('fResp') || {}).value || '').trim();
@@ -660,6 +670,7 @@
     if (tipo === 'rev') { if (a === 'ra') { const t = txt(); if (!t) return alert('A resposta está vazia.'); return confirma('Aprovar esta resposta da avaliação? Ela é publicada na próxima rodada.', () => x2('ra', x.k, x.s, t)); } return confirma('Descartar esta resposta?', () => x2('rd', x.k, x.s)); }
     if (tipo === 'adn') return; // botões data-adn
     if (tipo === 'vio') { usarConta(x.ci); const ks = x.f.map((f) => f[0]).join(','); if (a === 'vlt') return confirma('Aprovar TODAS as correções automáticas de violação (categoria, título, descrição) pendentes nesta conta?', () => sendRaw({ action: 'x', op: 'vlt', key: '-', s: x.s }, 'Aprovar todas as violações')); return a === 'vla' ? confirma('Aprovar a correção desta violação?' + imp([`${x.f.length} correção(ões) em "${x.n}"`, 'o robô aplica nas próximas rodadas e avisa os erros no Telegram']), () => x2('vla', ks, x.s)) : confirma('Recusar a correção desta violação? Ela sai da lista.', () => x2('vlr', ks, x.s)); }
+    if (tipo === 'pp') { usarConta(x.ci); return a === 'ppa' ? confirma(`Aplicar agora: ${PP_NOME[x.tp] || x.tp} em "${x.n}"?` + imp([x.r, x.tp === 'preco' ? 'se não melhorar as vendas em 14 dias, o preço volta sozinho' : 'cupom só deste produto, termina em 7 dias']), () => x2('ppa', x.id, x.s)) : confirma('Recusar? Esse anúncio fica 14 dias sem proposta desse tipo.', () => x2('ppr', x.id, x.s)); }
     if (tipo === 'ssp') { usarConta(x.ci); return a === 'sspa' ? confirma(`Vincular "${x.t}" ao produto padronizado sugerido?`, () => x2('sspa', x.id, x.s)) : confirma('Recusar a sugestão? Ela volta a ser analisada só daqui a 30 dias.', () => x2('sspr', x.id, x.s)); }
     if (tipo === 'orc') { usarConta(x.ci); return a === 'oa' ? confirma(`Aplicar os orçamentos propostos na Shopee Ads?` + imp([`${x.mud} campanha(s) com orçamento novo`, `total distribuído: ${money0(x.aloc)}/dia (limite de hoje ${money0(x.lim)}/dia)`, x.grp && x.grp.f[0] ? `${x.grp.f[0]} campanha(s) sem retorno com sugestão de pausa` : '', `saldo de Ads: ${money0(x.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')) : sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'); }
     if (tipo === 'nfe') { usarConta(x.ci); return confirma(`Gerar as NF-e pela Shopee?` + imp([`${x.n} pedido(s) recebem nota fiscal emitida pela Shopee`, 'não dá para desfazer uma nota emitida (cancelamento é pela Shopee)']), () => ctl('qa', 'nfe', '', '', 'Gerar as NF-e pendentes pela Shopee')); }
@@ -687,7 +698,7 @@
     const sem = (p, nome) => (p ? `<div class="kv"><span>${nome} · 7 dias</span><b>${money(p.r)} ${pct(p.r, p.ra)}</b></div><div class="kv"><span>pedidos 7 dias</span><b>${p.o} ${pct(p.o, p.oa)}</b></div>` : '');
     atual = null;
     if (!r) { $('dBody').innerHTML = D && !(D.v >= 2) ? velha() : vazio('Sem leitura do resumo agora. Toque em Atualizar dados.'); return mostra('vDet'); }
-    const pend = { atd: ((D.casos || []).length + ((D.atd || {}).duv || []).length + ((D.atd || {}).revN || 0)), pre: ((D.pre || {}).cmd || []).length + ((D.pre || {}).mlp ? 1 : 0), cam: ((D.cam || {}).cmd || []).length + ((D.cam || {}).lot || []).length + ((D.cam || {}).titN || 0) + ((D.cam || {}).vio || []).length + ((D.cam || {}).ssp || []).length, pl: pendPlano() };
+    const pend = { atd: ((D.casos || []).length + ((D.atd || {}).duv || []).length + ((D.atd || {}).revN || 0)), pre: ((D.pre || {}).cmd || []).length + ((D.pre || {}).mlp ? 1 : 0), cam: ((D.cam || {}).cmd || []).length + ((D.cam || {}).lot || []).length + ((D.cam || {}).titN || 0) + ((D.cam || {}).vio || []).length + ((D.cam || {}).ssp || []).length + ((D.cam || {}).pp || []).length, pl: pendPlano() };
     $('dBody').innerHTML = `<div class="card"><h3>9 · RESUMO DIÁRIO DA OPERAÇÃO</h3><p>${esc(new Date(D.at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${esc(new Date(D.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))}</p></div>
       <div class="card"><h3>VENDAS</h3>
         <div class="kv"><span>🟡 Mercado Livre hoje</span><b>${r.ml ? `${r.ml.v} venda(s) · ${money(r.ml.t)}` : r.mlOn ? '—' : 'desconectado'}</b></div>
@@ -886,6 +897,7 @@
       for (const x of cm.tit || []) { const im = x.imp || {}; add(im.vd >= 20 ? 0 : im.vd >= 10 ? 1 : 2, TIT_NOME[x.o] || 'Título/descrição novos', im.vd ? '📈 +' + im.vd + '% vendas' : quando(x.at), `${(x.kw || []).length ? '<span class="tag g">+' + x.kw.length + ' palavra(s)</span>' : ''}${x.ok ? '' : '<span class="tag w">Revisar</span>'}`, x.de, () => titulo(x), 0, { mk: 'sp' }); }
       // Central 5.14: violações e produto padronizado esperando aprovação
       for (const x of cm.vio || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 72 ? 0 : 1, 'Violação: ' + x.n, x.f.length + ' correção(ões)', `<span class="tag ${h < 72 ? 'r' : 'w'}">${h <= 0 ? 'Prazo vencido' : h < 999 ? 'Prazo ' + Math.max(1, Math.ceil(h / 24)) + ' dia(s)' : 'Aprovar'}</span>${[...new Set(x.f.map((f) => VIO_NOME[f[1]] || f[1]))].join(', ')}`, x.f[0] ? x.f[0][3] : '', () => violDet(x, ci), 0, { mk: 'sp', venc: h <= 0 }); }
+      for (const x of cm.pp || []) add(1, (PP_NOME[x.tp] || x.tp) + ': ' + x.n, x.r, '<span class="tag w">Aprovar</span>Shopee', x.q, () => ppDet(x, ci), 0, { mk: 'sp' });
       for (const x of cm.ssp || []) add(2, 'Produto padronizado: ' + x.t, '', '<span class="tag w">Aprovar</span>Shopee', x.m[0] ? '→ ' + x.m[0][2] : '', () => sspDet(x, ci), 0, { mk: 'sp' });
       // Central 5.11: Ads novos, orçamento de Ads e NF-e também entram na Central de aprovações
       tp = 'cam';
