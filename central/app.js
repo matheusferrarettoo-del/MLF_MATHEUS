@@ -191,7 +191,7 @@
   function ehFinal(p) {
     if (!p || !p.action) return false;
     if (p.action === 'dev') return /^(ac|pa|di|ag|ap|dd|de)$/.test(p.op || '');
-    if (p.action === 'caso') return /^(ok|enviar|cancelar)$/.test(p.op || '');
+    if (p.action === 'caso') return /^(ok|enviar|texto|cancelar)$/.test(p.op || ''); // Central 5.18: "Enviar exatamente" (texto) também tira da lista (volta se o computador avisar que falhou)
     if (p.action === 'vid') return true;
     if (p.action === 'x') return !!p.key && p.key !== '-' && !/^(hc|meta|calp|conc|orca|orcr|mdr|mdv|et)$/.test(p.op || '');
     return false;
@@ -203,7 +203,7 @@
     try { const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user; if (u && (u.first_name || u.username)) return [u.first_name, u.last_name].filter(Boolean).join(' ') + (u.username ? ' (@' + u.username + ')' : ''); } catch (e) { /* fora do Telegram */ }
     const s = lsG(); return (s && s.email) || 'Central';
   }
-  const ACAO_TXT = { ac: 'aceitou o reembolso', pa: 'ofereceu reembolso parcial', di: 'disputou', ag: 'aguardar a devolução', ap: 'aceitou a proposta', dd: 'desistiu da disputa', de: 'deixou para depois', ok: 'marcou como resolvido', enviar: 'enviou a resposta', cancelar: 'cancelou', vr: 'tentou de novo', vi: 'ignorou' };
+  const ACAO_TXT = { ac: 'aceitou o reembolso', pa: 'ofereceu reembolso parcial', di: 'disputou', ag: 'aguardar a devolução', ap: 'aceitou a proposta', dd: 'desistiu da disputa', de: 'deixou para depois', ok: 'marcou como resolvido', enviar: 'enviou a resposta', texto: 'enviou a resposta', cancelar: 'cancelou', vr: 'tentou de novo', vi: 'ignorou' };
   // listas de pendências de uma conta: [objeto, campo] (o item sai do array)
   function listasDe(D) {
     if (!D) return [];
@@ -441,7 +441,7 @@
     if (a === 'sug') return confirma(`Pedir uma sugestão de resposta para ${c.cl}? O rascunho chega no chat.`, () => sendRaw({ action: 'caso', op: 'sug', code }));
     if (a === 'como') { const t = ($('fComo').value || '').trim(); if (!t) return alert('Escreva como devo resolver.'); return confirma(`A IA vai escrever a mensagem com a sua orientação e mandar o RASCUNHO aqui no chat. Lá você toca em "${mkDe(c) ? 'Enviar no Mercado Livre' : 'Enviar ao cliente'}" e o caso sai da lista. Continuar?`, () => sendRaw({ action: 'caso', op: 'como', code, texto: t })); }
     if (a === 'texto') { const t = ($('fComo').value || '').trim(); if (!t) return alert('Escreva a mensagem para o cliente.'); const mk = mkDe(c); const lim = mk === 'pergunta' ? 2000 : mk ? 350 : 600; if (t.length > lim) return alert(`A mensagem tem ${t.length} caracteres. O limite é ${lim}.`); if (mk && /https?:\/\/|www\./i.test(t)) return alert('O Mercado Livre não aceita links nas mensagens (a mensagem seria recusada). Tire o link: explique em poucas palavras ou diga que o vídeo está na página do anúncio.'); if (mk && extAntigaMl()) return alert('Atualize a extensão MLF BRASIL (5.90.1 ou mais nova) e toque em "Atualizar dados": a versão atual ainda mandaria pelo Duoke.'); return confirma(`Enviar EXATAMENTE este texto para ${c.cl} ${destino(c)}?\n\n"${t.slice(0, 300)}${t.length > 300 ? '…' : ''}"`, () => sendRaw({ action: 'caso', op: 'texto', code, texto: t })); }
-    if (a === 'ok') return confirma(`Marcar o caso de ${c.cl} como resolvido e tirar da lista?`, () => sendRaw({ action: 'caso', op: 'ok', code }));
+    if (a === 'ok') { const t = (($('fComo') || {}).value || '').trim(); return confirma(`Marcar o caso de ${c.cl} como resolvido e tirar da lista?${t ? '\n\nO texto escrito em "Como resolver" é guardado como aprendizado do Atendente (sem enviar ao cliente).' : ''}`, () => sendRaw(Object.assign({ action: 'caso', op: 'ok', code }, t ? { texto: t } : {}))); }
     if (a === 'enviar') return confirma(`Enviar o rascunho para ${c.cl} ${destino(c)}?`, () => sendRaw({ action: 'caso', op: 'enviar', code }));
     if (a === 'ajuste') { const t = ($('fAjuste').value || '').trim(); if (!t) return alert('Escreva o que mudar.'); return sendRaw({ action: 'caso', op: 'ajuste', code, texto: t }); }
     if (a === 'cancelar') return confirma('Descartar o rascunho?', () => sendRaw({ action: 'caso', op: 'cancelar', code }));
