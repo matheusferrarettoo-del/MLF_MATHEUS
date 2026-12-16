@@ -1467,6 +1467,11 @@
     h += nichoCard(com);
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // Central 5.21: análise das fotos (IA de visão)
+      if (g.ft && (g.ft.l || []).length) {
+        const cor = (n) => n >= 7.5 ? 'tg' : n >= 6 ? '' : 'tr';
+        h += `<div class="card"><div class="cardhead"><h4>📸 Fotos dos anúncios</h4><span class="tag ${g.ft.m >= 7 ? 'ok' : 'w'}">média ${String(g.ft.m).replace('.', ',')}/10</span></div><p class="hint2">${g.ft.n} anúncio(s) analisado(s) pela IA de visão · ${g.ft.ruins} com nota abaixo de 6${g.ft.err ? ` · ❌ ${g.ft.err} não mostram o produto certo/claro` : ''}${g.ft.reg ? ` · ⚠️ ${g.ft.reg} fora das regras` : ''}. Os piores:</p>${g.ft.l.map((x) => `<div class="kv" style="align-items:flex-start"><span>${esc(x.n)}${x.pc ? '' : ' <span class="tag tr">produto?</span>'}${x.rg ? ' <span class="tag w">regra</span>' : ''}<br><small style="color:var(--muted)">${esc(x.p)}</small></span><b class="${cor(x.nt)}">${String(x.nt).replace('.', ',')}</b></div>`).join('')}<small style="display:block;margin-top:6px">Pergunte no assistente: "como estão as fotos do SKU …" para ver tudo de um anúncio. Capas com nota baixa vão primeiro no teste de capa.</small></div>`;
+      }
       // Central 5.19: pedidos não pagos recuperados pelo chat
       if (g.rp) h += `<div class="card"><div class="cardhead"><h4>💬 Pedidos não pagos: recuperação pelo chat</h4></div><div class="kv"><span>Últimos 7 dias<br><small style="color:var(--muted)">${g.rp.e} mensagem(ns) · ${g.rp.p} pagaram depois${g.rp.e ? ' (' + Math.round(g.rp.p / g.rp.e * 100) + '%)' : ''}</small></span><b class="tg">${money(g.rp.v)}</b></div>${g.rp.u ? `<small style="display:block">Última rodada ${esc(ha(g.rp.u.at))}: ${g.rp.u.m ? '⚠️ ' + esc(g.rp.u.m) : `${g.rp.u.a} não pago(s), ${g.rp.u.n} mensagem(ns)${g.rp.u.sc ? `, ${g.rp.u.sc} sem conversa no Duoke` : ''}${g.rp.u.er ? ' · ' + esc(g.rp.u.er) : ''}`}</small>` : ''}<small style="display:block;margin-top:6px">Uma mensagem gentil por pedido (1 h a 24 h depois de criado, 9h–21h), sem cupom. Desliga em Configurações → Automações.</small></div>`;
       // Central 5.18: o que falta saber dos SKUs (o sistema pede, você responde aqui ou na planilha do Catálogo)
