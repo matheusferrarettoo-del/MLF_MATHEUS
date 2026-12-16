@@ -1468,6 +1468,11 @@
     h += nichoCard(com);
     for (const { ct, ci, g } of com) {
       if (multi) h += `<div class="sec">${esc(ct.nome)}</div>`;
+      // Central 5.23: boletim do dia (dia fechado × média de 7 dias)
+      if (g.bd) { const b = g.bd; const pc = (a, m) => (m > 0 ? ` <small style="color:${a >= m ? 'var(--ok,#1a7f37)' : 'var(--bad,#d33)'}">${a >= m ? '▲' : '▼'}${Math.abs(Math.round((a / m - 1) * 100))}%</small>` : '');
+        h += `<div class="card"><div class="cardhead"><h4>📊 Boletim do dia</h4><span class="tag">${esc(String(b.d).slice(8, 10) + '/' + String(b.d).slice(5, 7))}</span></div>
+        <div class="kv"><span>Pedidos</span><b>${b.p[0]}${pc(b.p[0], b.p[1])}</b></div><div class="kv"><span>Faturamento</span><b>${money(b.f[0])}${pc(b.f[0], b.f[1])}</b></div><div class="kv"><span>Visitas</span><b>${b.v[0]}${pc(b.v[0], b.v[1])}</b></div>
+        ${(b.up || []).length ? `<p class="hint2">📈 ${b.up.map(esc).join(' · ')}</p>` : ''}${(b.dn || []).length ? `<p class="hint2">📉 ${b.dn.map(esc).join(' · ')}</p>` : ''}<p class="hint2">× média dos 7 dias antes · ${b.m || 0} mudança(s) no dia. Completo no Telegram: "boletim do dia".</p></div>`; }
       // Central 5.22: foco no SKU (intensificar vendas)
       if (g.fs && g.fs.length) h += `<div class="card"><div class="cardhead"><h4>🎯 Foco no SKU</h4><span class="tag">${g.fs.length} ligado(s)</span></div>${g.fs.map((f) => `<div class="kv"><span><b>${esc(f.s)}</b> · dia ${f.d} de ${f.n}${f.m === 'conteudo' ? ' · só conteúdo (sem tração)' : f.m === 'seguro' ? ' · modo seguro (vaca leiteira)' : ''}<br><small style="color:var(--muted)">${esc(f.v)}<br>${esc(f.p)}</small></span></div>`).join('')}<p class="hint2">Peça no assistente: "como está o foco do SKU" ou "encerra o foco do SKU". Preços de tração aparecem em Aprovações.</p></div>`;
       // Central 5.21: análise das fotos (IA de visão)
