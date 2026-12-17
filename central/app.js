@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -213,18 +213,49 @@
   }
   function aplicarFeitos() {
     const F = feitosG(); if (!Object.keys(F).length) return;
-    for (const ct of contas()) for (const [o, k] of listasDe(ct.D)) o[k] = o[k].filter((x) => !F[ct.id + '|' + chaveItem(x)]);
+    for (const ct of contas()) {
+      for (const [o, k] of listasDe(ct.D)) o[k] = o[k].filter((x) => !F[ct.id + '|' + chaveItem(x)]);
+      aplicarFeitosIff(ct, F);
+    }
     if (CONTAS[CX]) D = CONTAS[CX].D;
+  }
+  // 5.18.1: "O que falta saber dos SKUs" — tira na hora o que você respondeu. Respondeu tudo do SKU: ele sai da lista;
+  // respondeu só uma parte: ficam só os campos/perguntas que faltam. O contador "N info" acompanha.
+  function iffRespondido(reg) {
+    let r = reg && reg.iff;
+    if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
+    return r && typeof r === 'object' ? { f: Array.isArray(r.f) ? r.f.map(String) : [], q: Array.isArray(r.q) ? r.q.map(String) : [] } : null;
+  }
+  function aplicarFeitosIff(ct, F) {
+    const g = ct && ct.D && ct.D.gr, I = g && g.if;
+    if (!I || !Array.isArray(I.l)) return;
+    let tirados = 0;
+    I.l = I.l.filter((x) => {
+      const reg = F[ct.id + '|iff:' + x.s]; if (!reg) return true;
+      const r = iffRespondido(reg);
+      if (!r) { tirados++; return false; } // registro antigo sem o detalhe: some inteiro
+      x.f = (x.f || []).filter(([id]) => !r.f.includes(String(id)));
+      x.q = (x.q || []).filter(([id]) => !r.q.includes(String(id)));
+      if (x.f.length || x.q.length) return true;
+      tirados++; return false;
+    });
+    I.n = I.l.reduce((n, x) => n + (x.f || []).length + (x.q || []).length, 0);
+    if (tirados) I.t = Math.max(I.l.length, (+I.t || 0) - tirados);
   }
   function marcarFeito(ci, fim, payload, rotulo, cmd) {
     const ct = CONTAS[ci] || contas()[ci]; if (!ct) return;
     const k = chaveItem(fim.item);
     const reg = { c: ct.id, n: ct.nome, k, tp: fim.tipo || payload.action, a: ACAO_TXT[payload.op] || String(rotulo || payload.op || ''), t: tituloItem(fim.item), q: quemNome(), qid: quemTg(), at: Date.now(), cmd: cmd || '' };
+    if (payload.op === 'iff') { // 5.18.1: guarda o que foi respondido (o resto do SKU continua na lista)
+      try { const j = JSON.parse(payload.texto || '{}'); reg.iff = { f: Object.keys(j.c || {}), q: Object.keys(j.q || {}) }; } catch (e) { /* some inteiro */ }
+      reg.a = 'respondeu ' + ((reg.iff ? reg.iff.f.length + reg.iff.q.length : 0) || '') + ' informação(ões)';
+      reg.t = 'O que falta · ' + String(fim.item.s || '').slice(0, 60);
+    }
     const F = feitosG(); F[ct.id + '|' + k] = reg; feitosS(F);
     aplicarFeitos();
     if (pilha[pilha.length - 1] === 'vDet' || pilha[pilha.length - 1] === 'vList') { pilha = [ABA]; mostra(ABA, false); }
     const s = lsG();
-    if (s && s.uid && !FEITO_FB_OFF) fbAdd(`usuarios/${s.uid}/centralFeito`, { c: reg.c, n: reg.n, k: reg.k, tp: reg.tp, a: reg.a, t: reg.t, q: reg.q, qid: reg.qid, at: reg.at, cmd: reg.cmd, st: 'resolvido' }).catch((e) => { if (/regras|403/.test(e.message)) FEITO_FB_OFF = true; });
+    if (s && s.uid && !FEITO_FB_OFF) fbAdd(`usuarios/${s.uid}/centralFeito`, { c: reg.c, n: reg.n, k: reg.k, tp: reg.tp, a: reg.a, t: reg.t, q: reg.q, qid: reg.qid, at: reg.at, cmd: reg.cmd, st: 'resolvido', ...(reg.iff ? { iff: JSON.stringify(reg.iff) } : {}) }).catch((e) => { if (/regras|403/.test(e.message)) FEITO_FB_OFF = true; });
   }
   let FEITO_FB_OFF = false, feitoLidoEm = 0;
   // as resolvidas em outro celular também somem daqui (lê no máximo a cada 5 min)
