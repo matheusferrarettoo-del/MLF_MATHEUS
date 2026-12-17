@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.3: análise das capas dos anúncios duplicados (Configurações → Ações rápidas) e aprovação da exclusão das reprovadas em Resolver · 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -207,7 +207,7 @@
   // listas de pendências de uma conta: [objeto, campo] (o item sai do array)
   function listasDe(D) {
     if (!D) return [];
-    const L = [[D, 'casos'], [D, 'dev'], [D, 'vid'], [D.atd, 'duv'], [D.atd, 'rev'], [D.pre, 'cmd'], [D.cam, 'cmd'], [D.cam, 'lot'], [D.cam, 'tit'], [D.pl, 'sp']];
+    const L = [[D, 'casos'], [D, 'dev'], [D, 'vid'], [D.atd, 'duv'], [D.atd, 'rev'], [D.pre, 'cmd'], [D.cam, 'cmd'], [D.cam, 'lot'], [D.cam, 'tit'], [D.pl, 'sp'], [D.cc, 'l']];
     for (const c of (D.pl && D.pl.est) || []) L.push([c, 't']);
     return L.filter(([o, k]) => o && Array.isArray(o[k]));
   }
@@ -690,6 +690,14 @@
       <div class="acts"><button class="btn ok" data-a="vla">✅ Aprovar correção</button><button class="btn s" data-a="vlr">✖️ Recusar</button></div>
       <div class="acts"><button class="btn s" data-a="vlt">✅ Aprovar todas as automáticas da conta</button></div>`);
   }
+  // Central 5.18.3: capa da cópia × capa do original
+  function ccDet(x, ci) {
+    const img = (u, t) => u ? `<div style="flex:1;min-width:0;text-align:center"><img src="${esc(u)}" alt="${esc(t)}" style="width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px"><small>${esc(t)}</small></div>` : '';
+    det('cc', { ...x, ci }, `<div class="card"><h3>${x.d === 'reprovado' ? 'CAPA REPROVADA' : 'CAPA EM DÚVIDA'} · ${x.lj === 'ml' ? 'MERCADO LIVRE' : 'SHOPEE'}</h3><div class="big" style="font-size:16px">${esc(x.t)}</div><p>Anúncio ${esc(x.id)}${x.lk ? ` · <a href="${esc(x.lk)}" target="_blank" rel="noopener">abrir</a>` : ''}</p></div>
+      <div class="card"><div style="display:flex;gap:10px">${img(x.co, 'Capa da cópia')}${img(x.or, 'Capa do original')}</div></div>
+      <div class="card"><h3>POR QUE</h3><p>${esc(x.m)}${x.cf != null ? ` <small>(certeza ${x.cf}%)</small>` : ''}</p>${x.v ? `<p><b style="color:var(--bad,#d33)">⚠️ Este anúncio já tem ${x.v} venda(s).</b> Excluir apaga o anúncio com o histórico e as avaliações dele.</p>` : ''}<p class="hint2">Excluir não dá para desfazer. "Manter" tira da lista sem mexer no anúncio.</p></div>
+      <div class="acts"><button class="btn r" data-a="ccx">🗑️ Excluir anúncio</button><button class="btn s" data-a="ccm">Manter</button></div>`);
+  }
   function sspDet(x, ci) {
     det('ssp', { ...x, ci }, `<div class="card"><h3>PRODUTO PADRONIZADO · SHOPEE</h3><div class="big" style="font-size:16px">${esc(x.t)}</div><p>Ligar o anúncio ao produto padronizado do catálogo da Shopee ajuda o algoritmo a identificar o item (busca e recomendações).${x.lj ? ' · ' + esc(x.lj) : ''}</p></div>
       <div class="card"><h3>SUGESTÃO</h3>${x.m.map(([, vn, cn, mo]) => `<div class="kv" style="align-items:flex-start"><span>${vn ? `<b>${esc(vn)}</b> → ` : ''}${esc(cn)}<br><small style="color:var(--muted)">Por que não vinculou sozinho: ${esc(mo || '—')}</small></span></div>`).join('')}<p class="hint2">Confira se é exatamente o mesmo produto (quantidade, tamanho, cor). Dá para desfazer depois no computador.</p></div>
@@ -721,6 +729,7 @@
     if (tipo === 'vio') { usarConta(x.ci); const ks = x.f.map((f) => f[0]).join(','); if (a === 'vlt') return confirma('Aprovar TODAS as correções automáticas de violação (categoria, título, descrição) pendentes nesta conta?', () => sendRaw({ action: 'x', op: 'vlt', key: '-', s: x.s }, 'Aprovar todas as violações')); return a === 'vla' ? confirma('Aprovar a correção desta violação?' + imp([`${x.f.length} correção(ões) em "${x.n}"`, 'o robô aplica nas próximas rodadas e avisa os erros no Telegram']), () => x2('vla', ks, x.s)) : confirma('Recusar a correção desta violação? Ela sai da lista.', () => x2('vlr', ks, x.s)); }
     if (tipo === 'iff') { usarConta(x.ci); const c = {}, q = {}; document.querySelectorAll('[data-ifc]').forEach((i) => { const v = i.value.trim(); if (v) c[i.dataset.ifc] = v; }); document.querySelectorAll('[data-ifq]').forEach((i) => { const v = i.value.trim(); if (v) q[i.dataset.ifq] = v; }); if (!Object.keys(c).length && !Object.keys(q).length) return alert('Preencha pelo menos uma informação.'); const t = JSON.stringify({ c, q }); if (t.length > 1450) return alert('Respostas grandes demais: encurte as respostas das perguntas.'); return x2('iff', x.s, '', t); }
     if (tipo === 'pp') { usarConta(x.ci); return a === 'ppa' ? confirma(`Aplicar agora: ${PP_NOME[x.tp] || x.tp} em "${x.n}"?` + imp([x.r, x.tr ? (x.ab ? 'ABAIXO da regra de entrada · ' : '') + 'volta ao preço anterior no fim do foco' : x.tp === 'preco' ? 'se não melhorar as vendas em 14 dias, o preço volta sozinho' : 'cupom só deste produto, termina em 7 dias']), () => x2('ppa', x.id, x.s)) : confirma('Recusar? Esse anúncio fica 14 dias sem proposta desse tipo.', () => x2('ppr', x.id, x.s)); }
+    if (tipo === 'cc') { usarConta(x.ci); return a === 'ccx' ? confirma(`Excluir o anúncio "${x.t}" (${x.lj === 'ml' ? 'Mercado Livre' : 'Shopee'})?` + imp([x.m, x.v ? `ATENÇÃO: já tem ${x.v} venda(s)` : 'sem vendas', 'não dá para desfazer']), () => x2('ccx', x.k, x.s)) : x2('ccm', x.k, x.s); }
     if (tipo === 'ssp') { usarConta(x.ci); return a === 'sspa' ? confirma(`Vincular "${x.t}" ao produto padronizado sugerido?`, () => x2('sspa', x.id, x.s)) : confirma('Recusar a sugestão? Ela volta a ser analisada só daqui a 30 dias.', () => x2('sspr', x.id, x.s)); }
     if (tipo === 'orc') { usarConta(x.ci); return a === 'oa' ? confirma(`Aplicar os orçamentos propostos na Shopee Ads?` + imp([`${x.mud} campanha(s) com orçamento novo`, `total distribuído: ${money0(x.aloc)}/dia (limite de hoje ${money0(x.lim)}/dia)`, x.grp && x.grp.f[0] ? `${x.grp.f[0]} campanha(s) sem retorno com sugestão de pausa` : '', `saldo de Ads: ${money0(x.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')) : sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'); }
     if (tipo === 'nfe') { usarConta(x.ci); return confirma(`Gerar as NF-e pela Shopee?` + imp([`${x.n} pedido(s) recebem nota fiscal emitida pela Shopee`, 'não dá para desfazer uma nota emitida (cancelamento é pela Shopee)']), () => ctl('qa', 'nfe', '', '', 'Gerar as NF-e pendentes pela Shopee')); }
@@ -948,6 +957,10 @@
       // Central 5.14: violações e produto padronizado esperando aprovação
       for (const x of cm.vio || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 72 ? 0 : 1, 'Violação: ' + x.n, x.f.length + ' correção(ões)', `<span class="tag ${h < 72 ? 'r' : 'w'}">${h <= 0 ? 'Prazo vencido' : h < 999 ? 'Prazo ' + Math.max(1, Math.ceil(h / 24)) + ' dia(s)' : 'Aprovar'}</span>${[...new Set(x.f.map((f) => VIO_NOME[f[1]] || f[1]))].join(', ')}`, x.f[0] ? x.f[0][3] : '', () => violDet(x, ci), 0, { mk: 'sp', venc: h <= 0 }); }
       for (const x of cm.pp || []) add(1, (PP_NOME[x.tp] || x.tp) + ': ' + x.n, x.r, '<span class="tag w">Aprovar</span>Shopee', x.q, () => ppDet(x, ci), 0, { mk: 'sp' });
+      // Central 5.18.3: capas reprovadas das cópias → aprovar a exclusão
+      tp = 'pub';
+      for (const x of ((d.cc || {}).l || [])) add(x.d === 'reprovado' ? 1 : 2, (x.d === 'reprovado' ? 'Capa errada: ' : 'Capa em dúvida: ') + x.t, x.v ? x.v + ' venda(s)' : '', `<span class="tag ${x.d === 'reprovado' ? 'r' : 'w'}">${x.d === 'reprovado' ? 'Excluir?' : 'Conferir'}</span>${x.lj === 'ml' ? 'Mercado Livre' : 'Shopee'}`, x.m, () => ccDet(x, ci), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
+      tp = 'cam';
       for (const x of cm.ssp || []) add(2, 'Produto padronizado: ' + x.t, '', '<span class="tag w">Aprovar</span>Shopee', x.m[0] ? '→ ' + x.m[0][2] : '', () => sspDet(x, ci), 0, { mk: 'sp' });
       // Central 5.11: Ads novos, orçamento de Ads e NF-e também entram na Central de aprovações
       tp = 'cam';
@@ -1343,8 +1356,17 @@
         <details><summary>Itens ok (${ck.c.ok})</summary><p class="hint2">${(ck.i || []).filter((x) => x.s === 1).map((x) => esc(x.n)).join(' · ')}</p></details>
         <button class="btn s" data-command="checagem de autonomia">🩺 Checar agora</button></div>`;
     }
+    // Central 5.18.3: análise das capas dos anúncios duplicados pelo sistema
+    const cc = d.cc;
+    if (cc && cc.st && cc.st !== 'nunca') {
+      const c = cc.c || {};
+      h += sec(`CAPAS DAS CÓPIAS · ${cc.st === 'rodando' ? 'ANALISANDO' : cc.st === 'pronta' ? 'CONCLUÍDA ' + esc(ha(cc.fim)) : 'PARADA'}`) + `<div class="card"><p>${cc.st === 'rodando' ? `${cc.f} de ${cc.n} cópia(s) conferida(s)${cc.pz ? ' · pausada até ' + esc(quando(cc.pz)) + ' (cota da IA)' : ''}` : `${cc.n} cópia(s) analisada(s)`}</p>
+        <div class="kv"><span>✅ Capa ok</span><b>${c.ok || 0}</b></div><div class="kv"><span>❌ Reprovadas</span><b>${c.reprovado || 0}</b></div><div class="kv"><span>❔ Em dúvida</span><b>${c.duvida || 0}</b></div>
+        <div class="kv"><span>🗑️ Excluídas / mantidas</span><b>${c.excluido || 0} / ${c.mantido || 0}</b></div>${(c.fora || c.semorig || c.erro) ? `<small>Fora do ar ${c.fora || 0} · sem o original ${c.semorig || 0} · sem conferência ${c.erro || 0}</small>` : ''}
+        ${cc.ln ? `<p class="hint2">${cc.ln} esperando a sua aprovação: estão em Resolver → Anúncios (“Capa errada”).</p>` : ''}${cc.nota ? `<p class="hint2">${esc(cc.nota)}</p>` : ''}</div>`;
+    }
     // ações rápidas
-    const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico']].filter(Boolean);
+    const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico'], ['cc', '🖼️ Analisar capas das cópias']].filter(Boolean);
     h += sec('AÇÕES RÁPIDAS') + `<div class="qa">${qa.map(([k, t]) => `<button class="btn s" data-qa="${k}">${t}</button>`).join('')}<button class="btn s" data-command="painel">▦ Painel no chat</button></div>`;
     // agenda: aba própria (Central 5.2)
     const ag = d.ag || [];
@@ -1748,7 +1770,7 @@
     if (el.dataset.rbf != null) { RB_F = RB_F === el.dataset.rbf ? '' : el.dataset.rbf; return render(); }
     if (el.dataset.atalho) { haptic(); FU = 0; SO_URG = false; FT = el.dataset.atalho; FM = ''; ABERTO.delete('-' + FT); ABERTO.add(FT); mostra(daTela(FT, GRUPOS_AT) ? 'vAtend' : 'vResolver'); return render(); }
     if (el.dataset.qa) {
-      const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema' }[k] || k;
+      const k = el.dataset.qa, nome = { nfe: 'Gerar as NF-e pendentes pela Shopee', desp: 'Organizar o envio e gerar as etiquetas dos pedidos com nota', etq: 'Mandar no Telegram as etiquetas novas', olist: 'Rodar o Olist (corrigir NCM das notas pendentes)', med: 'Rodar o médico do sistema', cc: 'Analisar a capa de TODOS os anúncios duplicados pelo sistema (as reprovadas aparecem para você aprovar a exclusão)' }[k] || k;
       return confirma(`${nome} em ${(contas()[CX] || {}).nome || 'este computador'}?`, () => ctl('qa', k, '', '', nome));
     }
     if (el.dataset.emg) { const [op, s] = el.dataset.emg.split(':'); const t = { 'mlk:parar': 'PARAR todo o Mercado Livre (rotinas e cópias)', 'mlk:religar': 'Religar o Mercado Livre', 'spk:1': 'PARAR a Shopee (botão de emergência)', 'spk:0': 'Retomar a Shopee' }[el.dataset.emg]; return confirma(t + '?', () => ctl(op, '', s, '', t)); }
