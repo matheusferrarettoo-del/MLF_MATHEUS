@@ -1,4 +1,4 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.4: capas das cópias mostram por que ficaram sem conferência · 5.18.3: análise das capas dos anúncios duplicados (Configurações → Ações rápidas) e aprovação da exclusão das reprovadas em Resolver · 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.5: subaba própria "Capas reprovadas" nas Aprovações, com "excluir todas as reprovadas sem venda" · 5.18.4: capas das cópias mostram por que ficaram sem conferência · 5.18.3: análise das capas dos anúncios duplicados (Configurações → Ações rápidas) e aprovação da exclusão das reprovadas em Resolver · 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
@@ -957,9 +957,9 @@
       // Central 5.14: violações e produto padronizado esperando aprovação
       for (const x of cm.vio || []) { const h = x.pz ? (x.pz - Date.now()) / 36e5 : 999; add(h < 72 ? 0 : 1, 'Violação: ' + x.n, x.f.length + ' correção(ões)', `<span class="tag ${h < 72 ? 'r' : 'w'}">${h <= 0 ? 'Prazo vencido' : h < 999 ? 'Prazo ' + Math.max(1, Math.ceil(h / 24)) + ' dia(s)' : 'Aprovar'}</span>${[...new Set(x.f.map((f) => VIO_NOME[f[1]] || f[1]))].join(', ')}`, x.f[0] ? x.f[0][3] : '', () => violDet(x, ci), 0, { mk: 'sp', venc: h <= 0 }); }
       for (const x of cm.pp || []) add(1, (PP_NOME[x.tp] || x.tp) + ': ' + x.n, x.r, '<span class="tag w">Aprovar</span>Shopee', x.q, () => ppDet(x, ci), 0, { mk: 'sp' });
-      // Central 5.18.3: capas reprovadas das cópias → aprovar a exclusão
-      tp = 'pub';
-      for (const x of ((d.cc || {}).l || [])) add(x.d === 'reprovado' ? 1 : 2, (x.d === 'reprovado' ? 'Capa errada: ' : 'Capa em dúvida: ') + x.t, x.v ? x.v + ' venda(s)' : '', `<span class="tag ${x.d === 'reprovado' ? 'r' : 'w'}">${x.d === 'reprovado' ? 'Excluir?' : 'Conferir'}</span>${x.lj === 'ml' ? 'Mercado Livre' : 'Shopee'}`, x.m, () => ccDet(x, ci), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
+      // Central 5.18.3: capas reprovadas das cópias → aprovar a exclusão (5.18.5: subaba própria "Capas reprovadas")
+      tp = 'cap';
+      for (const x of ((d.cc || {}).l || [])) add(x.d === 'reprovado' ? 1 : 2, (x.d === 'reprovado' ? 'Capa errada: ' : 'Capa em dúvida: ') + x.t, x.v ? x.v + ' venda(s)' : '', `<span class="tag ${x.d === 'reprovado' ? 'r' : 'w'}">${x.d === 'reprovado' ? 'Excluir?' : 'Conferir'}</span>`, x.m, () => ccDet(x, ci), 0, { mk: x.lj === 'ml' ? 'ml' : 'sp' });
       tp = 'cam';
       for (const x of cm.ssp || []) add(2, 'Produto padronizado: ' + x.t, '', '<span class="tag w">Aprovar</span>Shopee', x.m[0] ? '→ ' + x.m[0][2] : '', () => sspDet(x, ci), 0, { mk: 'sp' });
       // Central 5.11: Ads novos, orçamento de Ads e NF-e também entram na Central de aprovações
@@ -1093,6 +1093,7 @@
   // ---------- Resolver ----------
   // Central 5.0: urgência (chips) + tópico e marketplace (filtros) + cartões compactos; dentro de cada tópico, o mais urgente primeiro
   const TOPICOS = {
+    cap: [IC.mega, 'Capas reprovadas', 'cópias com capa errada ou em dúvida'],
     rec: [IC.scale, 'Reclamações e mediações', 'Mercado Livre'], dev: [IC.undo, 'Devoluções e reembolsos', 'Shopee'],
     atd: [IC.chat, 'Atendimento', 'casos do Duoke e do ML, dúvidas do atendente'], ava: [IC.star, 'Avaliações', 'respostas para aprovar'],
     pre: [IC.dollar, 'Preços', 'comandos e ajustes para aprovar'], cam: [IC.mega, 'Campanhas e anúncios', 'Ads, data forte, lotes, títulos'],
@@ -1106,13 +1107,14 @@
   const cardPc = (x, multi) => `<button class="item pc u${x.u}${x.venc ? ' venc' : ''}" ${x.fn ? reg(x.fn, x.ci) : 'data-info="1"'}><i class="d dotu${x.u}"></i><span class="tit">${esc(x.tit)}</span><span class="val">${esc(x.dir || '')}</span><span class="ch">${x.fn ? IC.chev : ''}</span>
     <span class="sub">${x.mk ? esc(MKN[x.mk]) + (x.sub ? ' · ' : '') : ''}${x.sub || ''}${multi ? `<span class="tag">${esc(x.nome)}</span>` : ''}</span>${x.msg ? `<span class="mot">${IC.doc}<span>${esc(x.msg)}</span></span>` : ''}</button>`;
   // Central 5.7: subabas coloridas + tipos (2ª fileira) + cartão-resumo + linhas com "Analisar" + busca
-  const EMO = { rec: '⚖️', dev: '↩️', atd: '💬', ava: '⭐', pre: '💰', cam: '📣', pl: '🧭', ped: '📦', sis: '🩺', av: '🔔', pub: '🆕', orc: '📊', fis: '🧾', neg: '🤝' };
+  const EMO = { cap: '🖼️', rec: '⚖️', dev: '↩️', atd: '💬', ava: '⭐', pre: '💰', cam: '📣', pl: '🧭', ped: '📦', sis: '🩺', av: '🔔', pub: '🆕', orc: '📊', fis: '🧾', neg: '🤝' };
   // Central 5.11: duas abas usam esta tela — Aprovações (o que mexe na loja) e Atendimentos (clientes)
   const GRUPOS_AP = [
     { k: 'pre', nome: 'Preços', emo: '💰', cor: 'pessego', desc: 'Alterações de preço para autorizar ou rejeitar.', tps: ['pre'] },
     { k: 'cam', nome: 'Campanhas', emo: '📣', cor: 'azul', desc: 'Shopee Ads, data forte e comandos de campanha.', tps: ['cam'] },
     { k: 'orc', nome: 'Orçamentos', emo: '📊', cor: 'menta', desc: 'Orçamentos de Ads propostos pelo sistema.', tps: ['orc'] },
     { k: 'pub', nome: 'Publicações', emo: '🆕', cor: 'lilas', desc: 'Anúncios novos, títulos e descrições.', tps: ['pub'] },
+    { k: 'cap', nome: 'Capas reprovadas', emo: '🖼️', cor: 'rosa', desc: 'Cópias com a capa errada ou em dúvida: veja a capa da cópia ao lado da do original e aprove a exclusão do anúncio ou mande manter.', tps: ['cap'] },
     { k: 'neg', nome: 'Negociações', emo: '🤝', cor: 'rosa', desc: 'Ofertas e contrapropostas de compradores.', tps: ['neg'] },
     { k: 'fis', nome: 'Fiscal', emo: '🧾', cor: 'menta', desc: 'Notas fiscais e operações fiscais.', tps: ['fis'] },
     { k: 'pl', nome: 'Plano do Gerente', emo: '📋', cor: 'lilas', desc: 'Tarefas e estratégias que o Gerente sugeriu.', tps: ['pl'] },
@@ -1166,6 +1168,14 @@
       if (props.length) { const vd = Math.round(props.reduce((t, x) => t + (x.imp.vd || 0), 0) / props.length), rs = props.reduce((t, x) => t + (x.imp.rs || 0), 0), kw = props.reduce((t, x) => t + (x.kw || []).length, 0);
         h += `<div class="pp-sum"><div><b>${props.length}</b><small>propostas de anúncios</small></div><div class="g"><b>+${vd}%</b><small>vendas (média estimada)</small></div><div><b>${kw}</b><small>palavras de busca novas</small></div>${rs ? `<div class="v"><b>${money0(rs)}</b><small>receita a mais/mês</small></div>` : ''}</div>`; }
     }
+    // Central 5.18.5: subaba "Capas reprovadas" — resumo da análise e excluir de uma vez as reprovadas SEM venda
+    if (SUB === 'cap') contas().forEach((ct, ci) => {
+      const cc = (ct.D || {}).cc; if (!cc || cc.st === 'nunca') return;
+      const c = cc.c || {};
+      h += `<div class="card"><h3>${multi ? esc(ct.nome) + ' · ' : ''}ANÁLISE DAS CAPAS DAS CÓPIAS</h3><p>${cc.st === 'rodando' ? `Analisando: ${cc.f} de ${cc.n}` : `${cc.n} cópia(s) analisada(s)`} · <b style="color:var(--bad,#d33)">${c.reprovado || 0} reprovada(s)</b> · ${c.duvida || 0} em dúvida · ${c.excluido || 0} excluída(s) · ${c.mantido || 0} mantida(s)</p>`
+        + (cc.rx ? `<button class="btn r" style="width:100%;margin-top:6px" ${reg(() => confirma(`Excluir de uma vez ${cc.rx} anúncio(s) com a capa REPROVADA e SEM VENDA${multi ? ' (' + ct.nome + ')' : ''}? Não dá para desfazer. Os que já venderam e os em dúvida continuam aqui para você decidir um por um.`, () => x2('ccxa', '-', '')), ci)}>🗑️ Excluir todas as reprovadas sem venda (${cc.rx})</button>` : '')
+        + `<p class="hint2">Toque numa capa para ver a da cópia ao lado da do original. As que já venderam nunca saem no “excluir todas”.${(cc.ln || 0) > (cc.l || []).length ? ` Mostrando ${(cc.l || []).length} de ${cc.ln}: as próximas aparecem conforme você resolve.` : ''}</p></div>`;
+    });
     // tipos da subaba (2ª fileira)
     const base = doGrupo(G);
     const tps = G.tps.concat(G.k === 'sis' ? [...new Set(base.map((x) => x.tp).filter((t) => !TOPICOS[t]))] : []).filter((k) => base.some((x) => x.tp === k));
@@ -1364,7 +1374,7 @@
         <div class="kv"><span>✅ Capa ok</span><b>${c.ok || 0}</b></div><div class="kv"><span>❌ Reprovadas</span><b>${c.reprovado || 0}</b></div><div class="kv"><span>❔ Em dúvida</span><b>${c.duvida || 0}</b></div>
         <div class="kv"><span>🗑️ Excluídas / mantidas</span><b>${c.excluido || 0} / ${c.mantido || 0}</b></div>${(c.fora || c.semorig || c.erro) ? `<small>Fora do ar ${c.fora || 0} · sem o original ${c.semorig || 0} · sem conferência ${c.erro || 0}</small>` : ''}
         ${(cc.em || []).length ? `<p class="hint2"><b>Por que ficaram sem conferência:</b> ${cc.em.map(([m, n]) => esc(m) + ' <b>(' + n + ')</b>').join(' · ')}</p>` : ''}${c.erro ? '<p class="hint2">Corrija o motivo e toque em "Analisar capas das cópias" de novo: só as que faltaram são conferidas (as já conferidas ficam guardadas por 7 dias).</p>' : ''}
-        ${cc.ln ? `<p class="hint2">${cc.ln} esperando a sua aprovação: estão em Resolver → Anúncios (“Capa errada”).</p>` : ''}${cc.nota ? `<p class="hint2">${esc(cc.nota)}</p>` : ''}</div>`;
+        ${cc.ln ? `<p class="hint2">${cc.ln} esperando a sua aprovação: estão em Aprovações → 🖼️ Capas reprovadas.</p>` : ''}${cc.nota ? `<p class="hint2">${esc(cc.nota)}</p>` : ''}</div>`;
     }
     // ações rápidas
     const qa = [d.nfe && d.nfe.on ? ['nfe', '🧾 Gerar NF-e'] : null, d.nfe && d.nfe.on ? ['desp', '🚚 Despachar e etiquetar'] : null, ['etq', '🏷 Etiquetas no chat'], ['olist', '🧾 Rodar o Olist'], ['med', '🩺 Rodar o médico'], ['cc', '🖼️ Analisar capas das cópias']].filter(Boolean);
