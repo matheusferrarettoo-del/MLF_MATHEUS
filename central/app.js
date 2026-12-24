@@ -1,8 +1,8 @@
-// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.18.7: Mesa de decisão na aba Crescer · 5.18.6: capas das cópias mostram quando o andamento foi atualizado · 5.18.5: subaba própria "Capas reprovadas" nas Aprovações, com "excluir todas as reprovadas sem venda" · 5.18.4: capas das cópias mostram por que ficaram sem conferência · 5.18.3: análise das capas dos anúncios duplicados (Configurações → Ações rápidas) e aprovação da exclusão das reprovadas em Resolver · 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
+// MLF BRASIL · Central Remota (Mini App do Telegram) — Central 5.28: vendas ao vivo (a cada 2 min, com a hora da leitura e aviso quando param) e resultado dos planos de recuperação · 5.27: lista "Para você resolver" no Plano do Gerente (não conta como aprovação) · 5.26: cartão "Resultado dos Ads" em Crescer · 5.25: "Diagnóstico de funcionamento" no Controle (o que falta ensinar e o que isso trava) · 5.24: cartão "Recuperação de vendas" no Início (queda, descontos ativos, encerrar e piso) · 5.18.6: capas das cópias mostram quando o andamento foi atualizado · 5.18.5: subaba própria "Capas reprovadas" nas Aprovações, com "excluir todas as reprovadas sem venda" · 5.18.4: capas das cópias mostram por que ficaram sem conferência · 5.18.3: análise das capas dos anúncios duplicados (Configurações → Ações rápidas) e aprovação da exclusão das reprovadas em Resolver · 5.18.2: devoluções abertas na Shopee que não precisam de você aparecem embaixo da lista (aceitas esperando produto/reembolso, Shopee decidindo, adiadas) · 5.18.1: "O que falta saber dos SKUs" sai da lista assim que você responde (o que ficou em branco continua) · 5.10: status da logística reversa nas devoluções · 5.9: aba Crescer (meta do mês, orçamento de Ads, datas de campanha, concorrência) · 5.8: caixa de Mensagens (o robô não escreve mais no chat) · 5.7: visual novo (cores por subaba, ícones ilustrados, busca) · 5.6: subabas · 5.2: aba Agenda · 5.1: "Faça isso" na devolução (o robô negocia pelo Duoke) · 5.0: visual novo (Início, Resolver com filtros, Lojas) · 4.4: resposta no Telegram de quem tocou (convidado) · 4.3: manual de montagem no caso do ML · 4.2: Resolver por tópicos · 4.1: login do MLF Sistema separado por bot (4.0: extensão 5.96.0+)
 // Central 4.0: 4 abas (Início, Resolver, Lojas, Controle) e dados AO VIVO de todas as contas, lidos do Firebase do
 // próprio usuário (login do MLF Sistema). Cada extensão grava 1 resumo em usuarios/{uid}/central/{conta} e um índice
 // em usuarios/{uid}/central/_idx. A Central lê o índice (1 leitura) e só baixa a conta que mudou; com a tela aberta,
-// confere o índice no máximo a cada 2 min (e nunca em segundo plano). As ações vão para usuarios/{uid}/centralCmd
+// confere o índice a cada 30 s (e nunca em segundo plano); as vendas de hoje vêm no próprio índice (campo vv). As ações vão para usuarios/{uid}/centralCmd
 // (um documento por ação) e a extensão daquela conta executa em até 1 min.
 // Sem login: funciona como antes (dados no link do botão, ações pelo Telegram.WebApp.sendData).
 // Histórico: 3.8 histórico de respostas · 3.7 data forte · 3.6 casos do ML · 3.5 médico · 3.4 pedidos · 3.3 anúncios.
@@ -124,6 +124,22 @@
   const cacheG = (id) => { try { return JSON.parse(localStorage.getItem(CK + id) || 'null'); } catch (e) { return null; } };
   const cacheS = (id, v) => { try { localStorage.setItem(CK + id, JSON.stringify(v)); } catch (e) { /* cheio: lê de novo na próxima */ } };
   let lidoEm = 0, lendo = null, LEITURAS = 0;
+  const diaBr = (t = Date.now()) => new Date(t - 3 * 3600e3).toISOString().slice(0, 10);
+  // Central 5.28: põe as vendas ao vivo por cima do resumo da conta (o resumo é refeito a cada 10 min)
+  function comVivo(d, vv) {
+    if (!d || !vv || (d.at || 0) > (vv.at || 0) + 60e3) return d;
+    const r = { ...(d.rs || {}) }, mesmo = diaBr(d.at || 0) === vv.d, h = { d: vv.d };
+    if (vv.ml && vv.ml.v != null) { r.ml = { v: vv.ml.v, t: vv.ml.t, va: vv.ml.va, ta: vv.ml.ta }; h.mv = vv.ml.v; h.mt = vv.ml.t; } else if (!mesmo) r.ml = null;
+    if (vv.sp && vv.sp.o != null) { r.sp = { o: vv.sp.o, r: vv.sp.r, d: vv.d, oa: vv.sp.oa, ra: vv.sp.ra, tr: 1 }; h.so = vv.sp.o; h.sr = vv.sp.r; } else if (!mesmo) r.sp = null;
+    if (vv.ads) r.ads = { ...vv.ads, h: 1 }; else if (!mesmo) r.ads = null;
+    const l = d.h14 || [], tem = l.some((x) => x.d === vv.d);
+    return { ...d, rs: r, h14: tem ? l.map((x) => (x.d === vv.d ? { ...x, ...h } : x)) : Object.keys(h).length > 1 ? [...l, h].slice(-15) : l };
+  }
+  // números de HOJE de uma conta: de um dia que já passou (computador desligado) não aparecem como se fossem de hoje
+  function rsHoje(ct) {
+    const r = (ct.D && ct.D.rs) || {}, dia = ct.vv && ct.vv.d ? ct.vv.d : ct.D && ct.D.at ? diaBr(ct.D.at) : '';
+    return !dia || dia === diaBr() ? r : { ...r, ml: null, sp: null, ads: null };
+  }
   async function carregarFb() {
     if (lendo) return lendo;
     lendo = (async () => {
@@ -140,7 +156,7 @@
           const f = campos(doc.fields);
           try { ca = { rev: f.rev, at: f.at, nome: f.nome, ver: f.ver, D: await abrirZ(f.z) }; cacheS(id, ca); } catch (e) { continue; }
         }
-        nov.push({ id, nome: m.nome || ca.nome, at: m.at || ca.at, rev: m.rev, ver: m.ver || ca.ver, D: ca.D });
+        nov.push({ id, nome: m.nome || ca.nome, at: m.at || ca.at, rev: m.rev, ver: m.ver || ca.ver, D: comVivo(ca.D, m.vv), vv: m.vv || null, sn: Math.max(m.at || ca.at || 0, (m.vv && m.vv.at) || 0) });
       }
       nov.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
       const antes = CONTAS[CX] && CONTAS[CX].id;
@@ -148,17 +164,21 @@
       CX = Math.max(0, CONTAS.findIndex((x) => x.id === antes));
       D = CONTAS[CX] ? CONTAS[CX].D : null;
       conferirResultados();
-      aplicarFeitos(); lerFeitosFb().then(() => { if (TABS.includes(pilha[pilha.length - 1])) render(); }).catch(() => null);
+      aplicarFeitos(); lerFeitosFb().then((mudou) => { if (mudou && TABS.includes(pilha[pilha.length - 1])) render(); }).catch(() => null);
       return true;
     })().finally(() => { lendo = null; });
     return lendo;
   }
-  // com a tela aberta e visível: confere o índice a cada 2 min (e logo depois de mandar uma ação)
+  // com a tela aberta e visível: confere o índice a cada 30 s (e logo depois de mandar uma ação)
   let extras = [];
   function agendarLeituras(segs) { extras.forEach(clearTimeout); extras = segs.map((t) => setTimeout(() => { if (document.visibilityState === 'visible') atualizar(); }, t * 1000)); }
-  setInterval(() => { if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 120e3) atualizar(); }, 20e3);
-  document.addEventListener('visibilitychange', () => { if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 60e3) atualizar(); });
-  async function atualizar() { try { await carregarFb(); if (TABS.includes(pilha[pilha.length - 1])) render(); else badge(); } catch (e) { if (e.message !== 'login') toast('⚠️ ' + e.message); } }
+  setInterval(() => { document.querySelectorAll('[data-ha]').forEach((e) => { e.textContent = ha(+e.dataset.ha); }); if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 28e3) atualizar(true); }, 10e3);
+  document.addEventListener('visibilitychange', () => { if (MODO === 'fb' && document.visibilityState === 'visible' && Date.now() - lidoEm > 10e3) atualizar(true); });
+  // Central 5.28: na leitura automática só redesenha quando algo mudou (ou a cada 2 min) e nunca enquanto você digita
+  let ASS = '', DESENHO = 0;
+  const assinatura = () => JSON.stringify([CONTAS.map((c) => { const v = c.vv, s = (x) => (x ? [x.v, x.t, x.o, x.r, x.er] : 0); return [c.id, c.rev, online(c), v ? [v.d, s(v.ml), s(v.sp)] : 0]; }), pendG().length]);
+  const digitando = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value); };
+  async function atualizar(auto) { try { await carregarFb(); const s = assinatura(); if (auto === true && ((s === ASS && Date.now() - DESENHO < 120e3) || digitando())) { badge(); return; } ASS = s; DESENHO = Date.now(); if (TABS.includes(pilha[pilha.length - 1])) render(); else badge(); } catch (e) { if (e.message !== 'login') toast('⚠️ ' + e.message); } }
 
   // ---------- fila de ações (Firebase) ----------
   const PK = 'mlfC4pend';
@@ -207,7 +227,7 @@
   // listas de pendências de uma conta: [objeto, campo] (o item sai do array)
   function listasDe(D) {
     if (!D) return [];
-    const L = [[D, 'casos'], [D, 'dev'], [D, 'vid'], [D.atd, 'duv'], [D.atd, 'rev'], [D.pre, 'cmd'], [D.cam, 'cmd'], [D.cam, 'lot'], [D.cam, 'tit'], [D.pl, 'sp'], [D.cc, 'l']];
+    const L = [[D, 'casos'], [D, 'dev'], [D, 'vid'], [D.atd, 'duv'], [D.atd, 'rev'], [D.pre, 'cmd'], [D.cam, 'cmd'], [D.cam, 'lot'], [D.cam, 'tit'], [D.pl, 'sp'], [D.pl, 'fz'], [D.cc, 'l']];
     for (const c of (D.pl && D.pl.est) || []) L.push([c, 't']);
     return L.filter(([o, k]) => o && Array.isArray(o[k]));
   }
@@ -266,7 +286,7 @@
       const j = await fbGet(`usuarios/${s.uid}/centralFeito`, 'pageSize=40&orderBy=at%20desc'); LEITURAS++;
       const F = feitosG(); let mud = false;
       for (const d of (j && j.documents) || []) { const f = campos(d.fields); if (!f.c || !f.k || Date.now() - (+f.at || 0) > FEITO_MAX) continue; const key = f.c + '|' + f.k; if (!F[key]) { F[key] = f; mud = true; } }
-      if (mud) { feitosS(F); aplicarFeitos(); }
+      if (mud) { feitosS(F); aplicarFeitos(); } return mud;
     } catch (e) { if (/regras|403/.test(e.message)) FEITO_FB_OFF = true; }
   }
   function desfazFeito(fk) { const F = feitosG(); if (F[fk]) { delete F[fk]; feitosS(F); return true; } return false; }
@@ -350,6 +370,7 @@
         h += (c.t || []).map((t, ti) => { const feito = t.u && Date.now() - t.u.at < RECENTE; return it(`data-est="${ci}:${ti}"`, `${t.o}. ${t.t}`, t.p, `${t.m === 'auto' ? '<span class="tag g">AUTOMÁTICA</span>' : t.m === 'aprovar' ? '<span class="tag w">PRECISA DO SEU OK</span>' : '<span class="tag">VOCÊ FAZ</span>'}${feito ? `<span class="tag ${t.u.ok ? 'g' : 'r'}">${t.u.ok ? 'FEITA HOJE' : 'FALHOU'}</span>` : ''}${t.q ? t.q + ' anúncio(s)' : ''}`, t.r); }).join('');
       });
       if ((pl.sp || []).length) h += sec(`PLANO ESTRATÉGICO · SHOPEE${pl.spN > pl.sp.length ? ` (${pl.sp.length} de ${pl.spN})` : ''}`) + pl.sp.map((x, i) => it(`data-spt="${i}"`, x.t, x.sc ? x.sc + ' pts' : '', `${x.b ? '<span class="tag r">BLOQUEADA</span>' : '<span class="tag w">PLANEJADA</span>'}${esc(x.p)}${x.lj ? ' · ' + esc(x.lj) : ''}`, x.b || x.r)).join('');
+      if ((pl.fz || []).length) h += sec(`PARA VOCÊ RESOLVER · SHOPEE${pl.fzN > pl.fz.length ? ` (${pl.fz.length} de ${pl.fzN})` : ''}`) + pl.fz.map((x, i) => it(`data-fz="${i}"`, x.t, x.sc ? x.sc + ' pts' : '', `<span class="tag">VOCÊ FAZ</span>${esc(x.p)}${x.lj ? ' · ' + esc(x.lj) : ''}`, x.r)).join('');
       $('lBody').innerHTML = h || (D && !novo ? velha() : vazio('O gerente ainda não montou um plano. Defina o estágio das contas no computador (Gerente → Estágio da conta).'));
       return mostra('vList');
     }
@@ -653,7 +674,7 @@
   function tarefaSp(x) {
     det('spt', x, `<div class="card"><h3>PLANO ESTRATÉGICO · SHOPEE</h3><div class="big" style="font-size:16px">${esc(x.t)}</div><p>${esc(x.p)}${x.lj ? ' · ' + esc(x.lj) : ''}${x.sc ? ' · ' + x.sc + ' pts' : ''}</p></div>
       <div class="card"><h3>RECOMENDAÇÃO</h3><p>${esc(x.r || '—')}</p>${x.b ? `<p>⛔ Bloqueada: ${esc(x.b)}</p>` : ''}</div>
-      <div class="acts">${x.b ? '' : '<button class="btn ok" data-a="pa">✅ Aprovar estratégia</button>'}<button class="btn s" data-a="pr">✖️ Rejeitar</button></div>`);
+      <div class="acts">${x.fz ? `<p class="hint2">🖥️ Só você resolve. No computador: <b>${esc(x.tl)}</b>.</p><button class="btn ok" data-a="pf">✅ Já resolvi</button>` : x.b ? '' : '<button class="btn ok" data-a="pa">✅ Aprovar estratégia</button>'}<button class="btn s" data-a="pr">✖️ ${x.fz ? 'Dispensar' : 'Rejeitar'}</button></div>`);
   }
   // Central 5.11: resumo do impacto mostrado ANTES de confirmar uma aprovação
   const imp = (l) => { const x = l.filter(Boolean); return x.length ? '\n\n📊 RESUMO DO IMPACTO\n' + x.map((t) => '• ' + t).join('\n') : ''; };
@@ -748,7 +769,7 @@
       return a === 'ta' ? confirma('Aplicar a alteração proposta neste anúncio?' + imp([x.imp && x.imp.vd ? `vendas estimadas +${x.imp.vd}% (cliques +${x.imp.cl || 0}%, conversão +${x.imp.cv || 0}%)` : '', x.imp && x.imp.rs ? `receita a mais ≈ ${money0(x.imp.rs)}/mês` : '', (x.kw || []).length ? `${x.kw.length} palavra(s) de busca nova(s)` : '', 'estimativa: confira o resultado real em 7 a 14 dias']), () => x2('ta', x.k, x.s)) : confirma('Ignorar esta proposta? Ela sai da lista.', () => x2('tr', x.k, x.s));
     }
     if (tipo === 'est') return a === 'ee' ? confirma(`Executar "${x.t.t}" agora?` + imp([x.t.q ? `${x.t.q} anúncio(s) envolvidos` : '', x.t.er ? 'quem faz: ' + x.t.er : '', x.t.r ? 'por quê: ' + String(x.t.r).slice(0, 160) : '']), () => x2('ee', x.t.k, x.c.id)) : confirma('Deixar esta tarefa de lado por 7 dias?', () => x2('ei', x.t.k, x.c.id));
-    if (tipo === 'spt') return a === 'pa' ? confirma(`Aprovar a estratégia "${x.t}"?` + imp([x.sc ? `pontuação ${x.sc}` : '', x.r ? String(x.r).slice(0, 200) : '']), () => x2('pa', x.k, x.s)) : confirma('Rejeitar esta estratégia?', () => x2('pr', x.k, x.s));
+    if (tipo === 'spt') return a === 'pa' ? confirma(`Aprovar a estratégia "${x.t}"?` + imp([x.sc ? `pontuação ${x.sc}` : '', x.r ? String(x.r).slice(0, 200) : '']), () => x2('pa', x.k, x.s)) : a === 'pf' ? confirma('Marcar como resolvida? Ela só volta se o problema piorar.', () => x2('pf', x.k, x.s)) : confirma(x.fz ? 'Dispensar esta tarefa?' : 'Rejeitar esta estratégia?', () => x2('pr', x.k, x.s));
   }
   // ---------- 9. resumo diário ----------
   function resumoDia() {
@@ -896,7 +917,8 @@
   let REG = []; // ações dos itens desenhados (data-r)
   const reg = (fn, ci) => { REG.push({ fn, ci }); return `data-r="${REG.length - 1}"`; };
   const contas = () => (CONTAS.length ? CONTAS : D ? [{ id: 'link', nome: 'Este computador', at: D.at, D }] : []);
-  const online = (ct) => Date.now() - (ct.at || 0) < ONLINE_MIN * 60e3;
+  // com vendas ao vivo o computador dá sinal a cada 6 min; de madrugada, a cada 30
+  const online = (ct) => { const v = ct.vv && ct.vv.at, h = new Date(Date.now() - 3 * 3600e3).getUTCHours(); return Date.now() - (ct.sn || ct.at || 0) < (h < 7 ? 75 : v ? 20 : ONLINE_MIN) * 60e3; };
   const verNum2 = (v) => String(v || '0').split('.').map(Number).reduce((t, x, i) => t + (x || 0) * [1e6, 1e3, 1][i], 0);
   const novaExt = (ct) => verNum2(ct.ver || (ct.D && ct.D.ver)) >= verNum2('5.96.0') && !!(ct.D && ct.D.rb);
 
@@ -1042,10 +1064,10 @@
     let mv = 0, mt = 0, so = 0, sr = 0, ac = 0, ag = 0, spd = '', vA = 0, pA = 0, temA = false, adsH = false;
     const hojeK = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
     for (const ct of cs) {
-      const r = (ct.D && ct.D.rs) || {};
+      const r = rsHoje(ct);
       if (r.ml) { mv += +r.ml.v || 0; mt += +r.ml.t || 0; if (r.ml.ta != null) { vA += +r.ml.ta || 0; pA += +r.ml.va || 0; } }
       // Central 5.12: só soma a Shopee se o número for de HOJE (extensão antiga mandava o último dia fechado = ontem)
-      if (r.sp && (r.sp.tr || r.sp.d === hojeK)) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; if (r.sp.ra != null) { vA += +r.sp.ra || 0; pA += +r.sp.oa || 0; temA = true; } }
+      if (r.sp && (r.sp.d ? r.sp.d === hojeK : r.sp.tr)) { so += +r.sp.o || 0; sr += +r.sp.r || 0; spd = spd || r.sp.d; if (r.sp.ra != null) { vA += +r.sp.ra || 0; pA += +r.sp.oa || 0; temA = true; } }
       if (r.ads && r.ads.h) { ac += +r.ads.c || 0; ag += +r.ads.g || 0; adsH = true; }
     }
     const dias = porDia(cs), ks = Object.keys(dias).sort(), dOnt = ks.length >= 2 ? dias[ks[ks.length - 2]] : null;
@@ -1058,9 +1080,10 @@
     const lucro = marg != null ? vendas * marg - 0 : null;
     const alertas = [];
     for (const x of tudo.filter((y) => y.u === 0)) alertas.push([x.venc ? '⏰' : '🔴', x.tit + (x.nome && cs.length > 1 ? ' · ' + x.nome : ''), x.fn ? reg(x.fn, x.ci) : '']);
-    cs.forEach((ct, ci) => { const sd = (ct.D || {}).sd || {}; for (const y of (sd.it || []).filter((z) => z.n >= 2)) alertas.push(['🛑', y.t, reg(() => { usarConta(ci); mostra('vRobos'); render(); }, ci)]); if (MODO === 'fb' && !online(ct)) alertas.push(['📴', `${ct.nome}: sem sinal ${ha(ct.at)}`, '']); });
+    cs.forEach((ct, ci) => { const sd = (ct.D || {}).sd || {}; for (const y of (sd.it || []).filter((z) => z.n >= 2)) alertas.push(['🛑', y.t, reg(() => { usarConta(ci); mostra('vRobos'); render(); }, ci)]); if (MODO === 'fb' && !online(ct)) alertas.push(['📴', `${ct.nome}: sem sinal ${ha(ct.sn || ct.at)}`, '']); });
     const ern = errosDe().filter((e) => !e.l).length; if (ern) alertas.push(['⚠️', `${ern} erro(s) não lido(s) dos robôs`, 'data-tab="vErros"']);
-    h += `<div class="kpis ex">
+    cs.forEach((ct, ci) => { const k = (ct.D || {}).ck, f = k && k.p != null ? k.c.falha : 0; if (f) alertas.push(['🩺', `${f} parte(s) do sistema sem funcionar${cs.length > 1 ? ' · ' + ct.nome : ''}`, reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)]); }); // Central 5.25
+    h += cs.map((ct) => vivoLinha(ct, cs.length > 1)).join('') + `<div class="kpis ex">
       <div class="kpi g"><div class="ic">${IC.cart}</div><small>Vendas do dia</small><b>${money0(vendas)}</b>${temA ? varTxt(varPct(vendas, vA), 'vs ontem até agora') : dOnt ? varTxt(varPct(vendas, dOnt.ml + dOnt.sp), 'vs ontem') : `<span>🟡 ML ${money0(mt)} · 🟠 Shopee ${money0(sr)}</span>`}</div>
       <div class="kpi b"><div class="ic">${IC.box}</div><small>Pedidos recebidos</small><b>${pedidos}</b>${temA ? varTxt(varPct(pedidos, pA), 'vs ontem até agora') : dOnt ? varTxt(varPct(pedidos, dOnt.mv + dOnt.so), 'vs ontem') : `<span>ML ${mv} · Shopee ${so}${spd ? ' (' + spd.slice(8) + '/' + spd.slice(5, 7) + ')' : ''}</span>`}</div>
       <button class="kpi t" data-tab="vCresc"><div class="ic">${IC.chart}</div><small>Faturamento${mesNm ? ' de ' + esc(mesNm) : ' do mês'}</small><b>${fatM ? money0(fatM) : '—'}</b><span>${metaM ? Math.round(fatM / metaM * 100) + '% da meta de ' + money0(metaM) : 'Shopee · defina a meta em Crescer'}</span><i class="go">${IC.chev}</i></button>
@@ -1068,6 +1091,7 @@
       <div class="kpi r"><div class="ic">${IC.target}</div><small>Investimento em Ads (hoje)</small><b>${ac ? money0(ac) : '—'}</b><span>${ac ? `ROAS ${(ag / ac).toFixed(1).replace('.', ',')} · ${money0(ag)} em vendas` : adsH ? 'nenhum gasto hoje ainda' : 'atualize a extensão (6.9.24) para ver o Ads de hoje'}</span></div>
       <button class="kpi b" ${pend ? reg(() => lista('ped'), CX) : 'data-info="1"'}><div class="ic">${IC.print}</div><small>Pedidos pendentes</small><b>${pend}</b><span>${pend ? `Shopee esperando envio · ${etq} etiqueta(s) por imprimir` : 'nenhum pedido esperando envio'}</span>${pend ? `<i class="go">${IC.chev}</i>` : ''}</button></div>`;
     h += `<div class="card alertas"><div class="cardhead"><h4>🚨 Alertas importantes${alertas.length ? ` (${alertas.length})` : ''}</h4></div>${alertas.length ? alertas.slice(0, 8).map(([e, t, at]) => `<button class="alrow" ${at || 'data-info="1"'}><span>${e}</span><b>${esc(t)}</b>${at ? `<i>${IC.chev}</i>` : ''}</button>`).join('') + (alertas.length > 8 ? `<small>… e mais ${alertas.length - 8}</small>` : '') : '<p>🟢 Nada urgente agora.</p>'}</div>`;
+    h += recCard(cs); // Central 5.24
     h += `<div class="ex2"><button class="need" data-tab="vResolver"><span class="n">✅</span><span><b>${apr.length} aprovação(ões)</b><small>preços, campanhas, orçamentos, publicações, fiscal</small></span><b>${IC.chev}</b></button><button class="need" data-tab="vAtend"><span class="n">🎧</span><span><b>${atd.length} atendimento(s)</b><small>${atd.filter((x) => x.tp === 'dev' || x.tp === 'rec').length} devolução(ões)/reclamação(ões)</small></span><b>${IC.chev}</b></button></div>`;
     h += `<div class="card"><div class="cardhead wrap"><h4>Faturamento (últimos 7 dias)</h4><div class="lg"><span><i style="background:#ee4d2d"></i>Shopee</span><span><i style="background:#facc15"></i>Mercado Livre</span></div></div>${grafico(cs)}</div>`;
     const atalhos = [['vResolver', IC.clip, 'Aprovações', 'data-tab="vResolver"'], ['dev', IC.undo, 'Ver devoluções', 'data-atalho="dev"'], ['rob', IC.pulse, 'Robôs', 'data-tab="vRobos"'], ['loj', IC.chart, 'Por loja', 'data-tab="vLojas"'],
@@ -1083,11 +1107,64 @@
     const g = Math.max(0, ...niv);
     const COR = ['#22c55e', '#f59e0b', '#ef4444'], TIT = ['Sistema funcionando', 'Sistema pede atenção', 'Sistema parado em algum computador'];
     h += `<div class="card sem"><div class="semtop"><i style="background:${COR[g]}"></i><div><b>${TIT[g]}</b><small>${cs.length} computador(es) · toque para ver robôs e saúde</small></div></div>`
-      + cs.map((ct, ci) => { const sd = (ct.D && ct.D.sd) || { n: 0, it: [] }; const off = MODO === 'fb' && !online(ct); const n = off ? 2 : sd.n; return `<button class="semrow" ${reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)}><i style="background:${COR[n]}"></i><span><b>${esc(ct.nome)}</b><small>${off ? 'sem sinal ' + ha(ct.at) + ': computador desligado ou Chrome fechado' : (sd.it || []).slice(0, 2).map((x) => x.t).join(' · ') || 'tudo certo'} · ${ha(ct.at)}</small></span><b>${IC.chev}</b></button>`; }).join('') + '</div>';
+      + cs.map((ct, ci) => { const sd = (ct.D && ct.D.sd) || { n: 0, it: [] }; const off = MODO === 'fb' && !online(ct); const n = off ? 2 : sd.n; return `<button class="semrow" ${reg(() => { usarConta(ci); mostra('vControle'); render(); }, ci)}><i style="background:${COR[n]}"></i><span><b>${esc(ct.nome)}</b><small>${off ? 'sem sinal ' + ha(ct.sn || ct.at) + ': computador desligado ou Chrome fechado' : (sd.it || []).slice(0, 2).map((x) => x.t).join(' · ') || 'tudo certo'} · ${ha(ct.at)}</small></span><b>${IC.chev}</b></button>`; }).join('') + '</div>';
     h += `<div class="upd"><span>${MODO === 'fb' ? `Ao vivo · conferido ${ha(lidoEm)}` : D ? `Dados do link · ${quando(D.at)}${D.cut ? ' · resumido' : ''}` : ''}</span><button data-a2="refresh" type="button">↻ Atualizar dados</button></div>`;
     if (MODO !== 'fb') h += loginCard(loginMsg, true);
     h += quem();
     $('vInicio').innerHTML = h;
+  }
+
+  // ---------- Central 5.28: quando as vendas foram lidas, e o que está parado ----------
+  function vivoLinha(ct, comNome) {
+    const v = ct.vv, ag = Date.now(), quem = comNome ? `<b>${esc(ct.nome)}</b> · ` : '', velho = (t) => ag - (t || 0) > 15 * 60e3;
+    if (!v) return MODO === 'fb' ? `<div class="vivo w">${quem}Vendas de <span data-ha="${ct.at || 0}">${ha(ct.at)}</span>. Atualize a extensão para a 6.9.61 para ver as vendas quase na hora.</div>` : '';
+    if (!online(ct)) return `<div class="vivo r">${quem}🔴 Vendas paradas <span data-ha="${ct.sn}">${ha(ct.sn)}</span>: o computador está desligado ou o Chrome está fechado.${v.d !== diaBr() ? ' Ainda não há número de hoje.' : ` O que aparece é até ${hm(ct.sn)}.`}</div>`;
+    const ruim = [['Shopee', v.sp], ['Mercado Livre', v.ml]].filter(([, x]) => x && (x.er || velho(x.at))).map(([n, x]) => `⚠️ ${n}: ${esc(x.er || 'leitura atrasada')}${x.at ? `. Número das ${hm(x.at)}` : '. Sem número de hoje'}`);
+    const l = [v.sp && v.sp.o != null ? `🟠 ${v.sp.o} pedido(s) · ${money0(v.sp.r)}` : '', v.ml && v.ml.v != null ? `🟡 ${v.ml.v} venda(s) · ${money0(v.ml.t)}` : ''].filter(Boolean).join(' &nbsp; ');
+    return `<div class="vivo ${ruim.length ? 'w' : 'g'}">${quem}<i></i>Vendas ao vivo · lidas <span data-ha="${v.at}">${ha(v.at)}</span>${l ? `<br>${l}` : ''}${ruim.length ? '<br>' + ruim.join('<br>') : ''}</div>`;
+  }
+
+  // ---------- Central 5.24: recuperação de vendas ----------
+  const VDN = { ok: ['g', '✅ Deu certo'], parte: ['w', '🟡 Ajudou em parte'], nao: ['r', '❌ Não deu certo'], pouco: ['', '⚪ Poucas vendas para dizer'], sem: ['', '⚪ Sem medição'] };
+  const PLS = { voltou: ['g', '✅ Voltou ao normal'], melhorando: ['g', '📈 Melhorando'], parado: ['w', '⏳ Sem reação ainda'], piorando: ['r', '📉 Piorando'], medindo: ['', '⏳ Medindo'], fechando: ['', '⏳ Fechando o dia'] };
+  const TPN = { desconto: 'desconto', visitas: 'reforço de visitas', cupom: 'cupom', loja: 'loja inteira', ads: 'Ads' };
+  const RECP = {}; // pedidos já enviados, até o computador responder
+  const REC_N = { ok: ['g', 'No normal'], atencao: ['w', 'Atenção'], leve: ['w', 'Abaixo do normal'], forte: ['r', 'Recuperação necessária'], critica: ['r', 'Recuperação crítica'], pouco_dado: ['', 'Poucas vendas para comparar'] };
+  function recCard(cs) {
+    const pc = (v) => Math.round(v * 100) + '%', LJ = { sp: '🟠 Shopee', ml: '🟡 Mercado Livre' };
+    return cs.map((ct, ci) => {
+      const R = (ct.D || {}).rec; if (!R) return '';
+      const fb = MODO === 'fb', esp = (k) => RECP[ct.id + k] && (ct.at || 0) <= RECP[ct.id + k] && Date.now() - RECP[ct.id + k] < 5 * 60e3;
+      const envia = (k, key, s, rot) => () => { RECP[ct.id + k] = Date.now(); usarConta(ci); ctl('rec', key, s, '', rot); };
+      const vc = R.a.filter((a) => a.s !== 'trafego').length;
+      let h = `<div class="card rec"><div class="cardhead"><h4>🚑 Recuperação de vendas${cs.length > 1 ? ' · ' + esc(ct.nome) : ''}</h4><span class="tag ${R.on ? (vc ? 'w' : 'g') : 'r'}">${R.on ? (vc ? vc + (vc > 1 ? ' descontos ativos' : ' desconto ativo') : 'ligada') : 'desligada'}</span></div>`;
+      for (const k of ['sp', 'ml']) { const x = R.l[k]; if (!x) continue;
+        if (x.e) { h += `<div class="kv"><span>${LJ[k]}<br><small>não consegui ler: ${esc(x.e)}</small></span></div>`; continue; }
+        const [cor, nm] = REC_N[x.n] || ['', x.n], tit = x.mt ? 'Abaixo da meta do mês' : x.f ? 'Perdendo ritmo' : nm;
+        const tem = x.n !== 'pouco_dado', q = Math.round((x.q || 0) * 100);
+        h += `<div class="kv"><span>${LJ[k]} <span class="tag ${cor}">${esc(tit)}</span><br><small>${x.h} pedido(s) até ${esc(x.a)}${tem ? ` · o normal é ~${String(x.m).replace('.', ',')}` : ''}${x.cf ? ' · confirmando na próxima leitura' : ''}${x.es ? ' · esperando os dados da loja' : ''}</small>${tem ? `<br><small>Projeção do dia ${money0(x.p)} · normal ${money0(x.d)}</small>` : ''}</span>${tem ? `<b class="${q >= 10 ? 'tr' : q < 0 ? 'tg' : ''}">${q > 0 ? '−' + q + '%' : q < 0 ? '+' + -q + '%' : '0%'}</b>` : ''}</div>`; }
+      const hBr = new Date(Date.now() - 3 * 3600e3).getUTCHours();
+      if (R.on && R.at && hBr >= 9 && hBr < 22 && Date.now() - R.at > 75 * 60e3) h += `<div class="vivo r">🔴 O plano está sem ser conferido ${ha(R.at)}. Ele só anda com o computador ligado e o Chrome aberto.</div>`;
+      for (const p of R.pl || []) { const [cor, nm] = PLS[p.s] || ['', p.s];
+        h += `<div class="recit"><b>📋 Plano ${p.d === diaBr() ? 'de hoje' : 'de ' + p.d.slice(8) + '/' + p.d.slice(5, 7)} · ${LJ[p.l]}</b><small><span class="tag ${cor}">${esc(nm)}</span> começou às ${hm(p.at)}</small>`
+          + (p.p != null ? `<small>Vendeu ${money0(p.v)} até agora · projeção <b>${money0(p.p)}</b> (era ${money0(p.p0)})</small>` : `<small>Projeção quando começou: ${money0(p.p0)}</small>`)
+          + `<small>${p.mt ? 'Meta do dia ' : 'O plano mira ' + money0(p.e) + ' · normal '}${money0(p.n)}</small>${(p.ac || []).length ? `<small>Fazendo: ${esc(p.ac.join('; '))}</small>` : ''}${p.u ? `<small>Conferido ${ha(p.u)}</small>` : ''}</div>`; }
+      if (!Object.keys(R.l).length) h += `<p class="hint2">${R.on ? 'Ainda não há leitura de hoje: ela roda a cada 30 min, das 8h às 22h.' : 'Está desligada: o sistema não dá desconto quando as vendas caem.'}</p>`;
+      for (const a of R.a) {
+        const sub = a.s === 'trafego' ? 'recuperando as visitas, sem desconto por enquanto' : a.s === 'voltando' ? `⚠️ o preço ainda não voltou${a.er ? ': ' + a.er : ''}` : a.ds > Date.now() ? 'começa ' + quando(a.ds) : 'volta ' + quando(a.f);
+        h += `<div class="recit"><b>${esc(a.n)}</b><small>${LJ[a.l] || ''} · ${esc(a.t)}</small>`
+          + (a.de ? `<div class="recp"><s>${money(a.de)}</s><b>${money(a.pa)}</b><span class="tag w">−${pc(1 - a.pa / a.de)}</span>${a.nv > 1 ? `<small>${a.nv} variações</small>` : ''}</div><small>Sobra ${money(a.nt)} por venda (${pc(a.nt / a.en)} da Entrada)</small>` : '')
+          + `<small>${esc(sub)}${a.g != null ? ` · vendeu ${a.g}, o normal seria ${String(a.x).replace('.', ',')}${a.r ? ' ✅ reagiu' : a.x < 2 ? ' · ainda poucas vendas para dizer' : a.g >= a.x * 0.7 ? ' ✅ no ritmo' : ' ⏳ ainda sem reação'}` : ''}</small>`
+          + (fb && a.s !== 'voltando' ? (esp(a.i) ? '<small>⏳ Pedido enviado ao computador…</small>' : `<button class="btn s" ${reg(() => confirma(a.de ? `Encerrar o desconto de "${a.n}"? O preço volta para ${money(a.de)}.` : `Parar a recuperação de "${a.n}"?`, envia(a.i, a.i, 'fim', 'Encerrar recuperação: ' + a.n)), ci)}>${a.de ? '↩️ Encerrar e voltar o preço' : '⏹ Parar'}</button>`) : '') + '</div>';
+      }
+      if (R.on && Object.keys(R.l).length && !R.a.length) h += '<p class="hint2">Nenhum produto com desconto de recuperação agora.</p>';
+      for (const k of R.cp || []) h += `<div class="recit"><b>🎟️ Cupom de ${k.p}% · ${esc(k.n)}</b><small>até ${esc(quando(k.f))}${k.g != null ? ` · vendeu ${k.g}, o normal seria ${String(k.x).replace('.', ',')}` : ' · ainda medindo'}</small></div>`;
+      if ((R.rs || []).length) h += `<details open><summary>Resultados: deu certo ou não (${R.rs.length})</summary>${R.rs.map((x) => { const [cor, nm] = VDN[x.v] || ['', x.v]; return `<div class="recit"><b>${esc(x.n)}</b><small><span class="tag ${cor}">${nm}</span> ${LJ[x.l] || ''} · ${TPN[x.tp] || ''} · ${esc(quando(x.at))}</small>${x.t ? `<small>${esc(x.t)}</small>` : ''}</div>`; }).join('')}</details>`;
+      else if (R.rs) h += '<p class="hint2">Nenhum plano terminou nos últimos 7 dias. Quando terminar, o resultado aparece aqui e chega no Telegram.</p>';
+      if ((R.h || []).length) h += `<details><summary>O que fez hoje (${R.h.length})</summary>${R.h.map((x) => `<p class="hint2"><b>${horaRot(x.at)}</b> ${esc(x.t)}</p>`).join('')}</details>`;
+      if (fb) h += `<details><summary>Ajustes · piso de ${R.ps}% da Entrada</summary><p class="hint2">O desconto nunca deixa o líquido abaixo deste piso.</p>${esp('piso') || esp('on') ? '<p class="hint2">⏳ Pedido enviado ao computador…</p>' : `<div class="recf">${[80, 85, 90, 95].map((n) => `<button class="chip ${n === R.ps ? 'on' : ''}" ${n === R.ps ? 'data-info="1"' : reg(() => confirma(`Mudar o piso para ${n}% da Entrada? Vale para os próximos descontos.`, envia('piso', n, 'piso', 'Piso da recuperação: ' + n + '%')), ci)}>${n}%</button>`).join('')}</div><button class="btn ${R.on ? 'w' : 'ok'}" ${reg(() => confirma(R.on ? 'Desligar a recuperação de vendas? Os descontos que já existem continuam até o prazo e depois o preço volta.' : 'Ligar a recuperação de vendas? Ela baixa preços sozinha quando as vendas caem.', () => { RECP[ct.id + 'on'] = Date.now(); usarConta(ci); ctl('au', 'recuperacao', R.on ? '0' : '1', '', (R.on ? 'Desligar' : 'Ligar') + ': Recuperação de vendas'); }), ci)}>${R.on ? '⏸ Desligar a recuperação' : '▶ Ligar a recuperação'}</button>`}</details>`;
+      return h + (R.at ? `<small class="recat">Última leitura ${ha(R.at)}</small>` : '') + '</div>';
+    }).join('');
   }
 
   // ---------- Resolver ----------
@@ -1192,6 +1269,8 @@
     const f = filtra(lista0);
     h += `<section class="painel">${f.length ? f.map((x) => linhaPc(x, multi)).join('') : `<div class="ok-vazio"><span>🎉</span><b>${lista0.length ? 'Nada com esses filtros.' : 'Tudo em dia aqui!'}</b><small>${lista0.length ? 'Mude o filtro de urgência ou de canal.' : G.k === 'neg' ? 'Nenhuma negociação esperando você. (O sistema ainda não recebe ofertas de compradores pela API; quando receber, elas aparecem aqui.)' : 'Nenhuma pendência de ' + esc(G.nome.toLowerCase()) + '.'}</small></div>`}</section>`;
     if (G.k === 'atd' || G.k === 'ava') h += `<div class="menu" style="margin-top:12px"><button class="mrow" ${reg(() => lista('hist'), CX)}><span class="mi">📝</span><span><b>Histórico de respostas do atendente</b><small>corrigir e ensinar o robô</small></span><i>${IC.chev}</i></button></div>`;
+    // Central 5.27: o que só você resolve fica à parte (não é aprovação)
+    if (G.k === 'pl') h += contas().map((ct, ci) => { const n = (((ct.D || {}).pl || {}).fzN) || 0; return n ? `<div class="menu" style="margin-top:12px"><button class="mrow" ${reg(() => { usarConta(ci); lista('pl'); }, ci)}><span class="mi">🧰</span><span><b>Para você resolver (${n})</b><small>${multi ? esc(ct.nome) + ' · ' : ''}tarefas que o sistema não faz sozinho</small></span><i>${IC.chev}</i></button></div>` : ''; }).join('');
     FT = '';
     $(view).innerHTML = h;
     const bar = $(view).querySelector('.subtabs'), on = bar && bar.querySelector('.subtab.on');
@@ -1242,8 +1321,8 @@
     let h = `<div class="pg"><h1>Lojas</h1><p>Gerencie suas contas e desempenho.</p></div>`;
     let tv = 0, tp = 0, ac = 0, ag = 0;
     cs.forEach((ct, ci) => {
-      const d = ct.D || {}, r = d.rs || {}, on = !(MODO === 'fb' && !online(ct));
-      if (cs.length > 1) h += `<div class="pc-host">${IC.gear} ${esc(ct.nome)}${on ? '' : ' · sem sinal ' + ha(ct.at)}</div>`;
+      const d = ct.D || {}, r = rsHoje(ct), on = !(MODO === 'fb' && !online(ct));
+      if (cs.length > 1) h += `<div class="pc-host">${IC.gear} ${esc(ct.nome)}${on ? '' : ' · sem sinal ' + ha(ct.sn || ct.at)}</div>`;
       const st = on ? '<span class="st on"><i></i>Ativa</span>' : '<span class="st off"><i></i>Sem sinal</span>';
       if (r.ml) { tv += +r.ml.t || 0; tp += +r.ml.v || 0; }
       if (r.sp) { tv += +r.sp.r || 0; tp += +r.sp.o || 0; }
@@ -1357,14 +1436,17 @@
     }
     const rb = d.rb || { it: [] };
     h += `<button class="need" data-tab="vRobos"><span class="n">🤖</span><span><b>Robôs e emergência</b><small>${(rb.it || []).filter((a) => a.o).length} de ${(rb.it || []).length} ligados${rb.spk || rb.mlk ? ' · ⛔ emergência ativa' : ''}</small></span><b>${IC.chev}</b></button>`;
-    // Central 5.12: checagem de autonomia (o que falta para o sistema rodar sozinho)
+    // Central 5.12: checagem de autonomia (o que falta para o sistema rodar sozinho) · 5.25: virou o diagnóstico de funcionamento
     const ck = d.ck;
     if (ck) {
-      const IC = { 1: '✅', 2: '⚠️', 3: '❌' }, ruins = (ck.i || []).filter((x) => x.s > 1).sort((a, b) => b.s - a.s);
-      h += sec(`CHECAGEM DE AUTONOMIA · ${esc(ha(ck.at))}`) + `<div class="card ck"><div class="ckk"><span class="g"><b>${ck.c.ok}</b><small>ok</small></span><span class="a"><b>${ck.c.aviso}</b><small>avisos</small></span><span class="r"><b>${ck.c.falha}</b><small>falhas</small></span></div>
-        ${ruins.length ? ruins.map((x) => `<div class="ckl s${x.s}"><b>${IC[x.s]} ${esc(x.n)}</b><small>${esc(x.m)}</small>${x.c ? `<em>→ ${esc(x.c)}</em>` : ''}</div>`).join('') : '<p>Tudo certo: o sistema tem o que precisa para rodar sozinho.</p>'}
-        <details><summary>Itens ok (${ck.c.ok})</summary><p class="hint2">${(ck.i || []).filter((x) => x.s === 1).map((x) => esc(x.n)).join(' · ')}</p></details>
-        <button class="btn s" data-command="checagem de autonomia">🩺 Checar agora</button></div>`;
+      const IC = { 1: '✅', 2: '⚠️', 3: '❌' }, GR = ['Falta ensinar', 'Contas', 'Computador e Chrome', 'Robôs', 'Dados', 'Autonomia'], NG = { Dados: 'Dados que faltam', Autonomia: 'Espera a sua autorização' };
+      const ruins = (ck.i || []).filter((x) => x.s > 1), item = (x, ic) => `<div class="ckl s${x.s}"><b>${ic} ${esc(x.n)}</b><small>${esc(x.m)}</small>${x.t ? `<small><i>Trava:</i> ${esc(x.t)}</small>` : ''}${x.c ? `<em>→ ${esc(x.c)}</em>` : ''}</div>`;
+      const gs = GR.map((g) => [g, ruins.filter((x) => x.g === g).sort((a, b) => b.s - a.s)]).filter(([, l]) => l.length).sort((a, b) => b[1][0].s - a[1][0].s);
+      h += sec(`DIAGNÓSTICO DE FUNCIONAMENTO · ${esc(ha(ck.at))}`) + `<div class="card ck">${ck.p != null ? `<div class="ckp"><b>${ck.p}%</b><span>pronto para agir sozinho</span></div><div class="ckb"><i style="width:${+ck.p}%"></i></div>` : ''}<div class="ckk"><span class="r"><b>${ck.c.falha}</b><small>parados</small></span><span class="a"><b>${ck.c.aviso}</b><small>incompletos</small></span><span class="g"><b>${ck.c.ok}</b><small>funcionando</small></span></div>
+        ${gs.length ? gs.map(([g, l]) => `<details ${l[0].s === 3 || g === GR[0] ? 'open' : ''}><summary>${esc(NG[g] || g)} (${l.length})</summary>${l.map((x) => item(x, IC[x.s])).join('')}</details>`).join('') : '<p>Nada faltando: o sistema tem o que precisa para agir sozinho.</p>'}
+        ${(ck.o || []).length ? `<details><summary>Opcional (${ck.o.length})</summary>${ck.o.map((x) => item(x, '')).join('')}</details>` : ''}
+        <details><summary>Funcionando (${ck.c.ok})</summary><p class="hint2">${(ck.i || []).filter((x) => x.s === 1).map((x) => esc(x.n)).join(' · ')}</p></details>
+        <button class="btn s" data-command="diagnóstico de funcionamento">🩺 Diagnosticar agora</button></div>`;
     }
     // Central 5.18.3: análise das capas dos anúncios duplicados pelo sistema
     const cc = d.cc;
@@ -1651,6 +1733,14 @@
           <small>Calculado ${ha(o.at)}. ${o.mud ? `${o.mud} campanha(s) com orçamento a mudar.` : 'Nenhuma mudança grande a fazer agora.'}</small>
           <div class="row2" style="margin-top:10px">${o.modo === 'p' && o.mud ? `<button class="btn ok" ${reg(() => confirma(`Aplicar os orçamentos propostos em ${o.mud} campanha(s) da Shopee Ads?` + imp([`total distribuído: ${money0(o.aloc)}/dia (limite de hoje ${money0(o.lim)}/dia)`, `saldo de Ads: ${money0(o.saldo)}`]), () => sendRaw({ action: 'x', op: 'orca', key: '-', s: '' }, 'Aplicar orçamentos de Ads')), ci)}>📊 Aplicar orçamentos</button>` : ''}<button class="btn s" ${reg(() => sendRaw({ action: 'x', op: 'orcr', key: '-', s: '' }, 'Recalcular orçamento de Ads'), ci)}>🔄 Recalcular</button></div></div>`;
       }
+      // Central 5.26: resultado de cada mudança nos Ads + venda a mais
+      if (g.am) {
+        const a = g.am, IV = { traz: ['Paga', 'g'], nao_traz: ['Não paga', 'r'], duvida: ['Em dúvida', 'w'], sem_prova: ['Sem prova', ''], sem_custo: ['Falta Entrada', 'w'] };
+        h += `<div class="card"><div class="cardhead"><h4>📐 Resultado dos Ads · Shopee</h4><span class="tag">${esc(ha(a.at))}</span></div>
+          <div class="g4"><div><small>Melhoraram</small><b class="tg">${a.c[1]}</b></div><div><small>Pioraram</small><b class="tr">${a.c[2]}</b><small>${a.c[4]} desfeita(s)</small></div><div><small>Sem diferença</small><b>${a.c[3]}</b></div><div><small>Medindo</small><b>${a.c[0]}</b></div></div>
+          ${a.l.map(([t, d, dia, ok, dif, desf, k]) => `<div class="kv" style="align-items:flex-start"><span><b>${esc(t)}</b><br><small style="color:var(--muted)">${esc(d)} · ${ddmm(dia)}${desf ? ' · voltou como era' : ''}</small>${!ok && !desf ? `<br><button class="btn s" style="margin-top:6px" ${reg(() => confirma('Voltar esta campanha como era antes da mudança?', () => sendRaw({ action: 'x', op: 'amd', key: k, s: '' }, 'Voltar campanha como era')), ci)}>↩️ Voltar como era</button>` : ''}</span><b class="${ok ? 'tg' : 'tr'}">${dif >= 0 ? '+' : '−'}${money(Math.abs(dif))}/dia</b></div>`).join('') || '<p class="hint2">Nenhuma mudança com resultado claro ainda. Cada uma leva de 7 a 10 dias para medir.</p>'}
+          ${a.t && a.t[0] != null ? `<h3>O ANÚNCIO TROUXE VENDA A MAIS?</h3><p class="hint2">Ads = ${String(a.t[0]).replace('.', ',')}% de toda a venda da loja${a.t[1] != null ? ` (antes ${String(a.t[1]).replace('.', ',')}%)` : ''}</p>${a.i.map(([n, v, nv, tc, cu, ve]) => `<div class="kv" style="align-items:flex-start"><span>${esc(n)}<br><small style="color:var(--muted)">gasto ${money0(cu)} · venda total ${money0(ve)}${nv ? (nv === 'medido' ? ' · teste' : ' · indício') : ''}</small></span><span class="tag ${(IV[v] || ['', ''])[1]}">${(IV[v] || [v])[0]}</span></div>`).join('')}` : ''}</div>`;
+      }
       // calendário
       const cal = g.cal || [];
       if (cal.length) {
@@ -1762,7 +1852,14 @@
     const av = $('avatar'); if (av) av.textContent = iniciais();
     const st = $('statusText'); if (st) { const off = MODO === 'fb' && contas().length && !contas().some(online); st.classList.toggle('off', !!off); st.innerHTML = `<i></i>${off ? 'Sem sinal' : 'Central 5.11 Online'}`; }
   }
+  // Central 5.28: o que estava aberto continua aberto depois de atualizar
+  const chaveSum = (s) => s.textContent.replace(/\d+/g, '').trim();
   function render() {
+    const v0 = $(ABA), ab = new Map(v0 ? [...v0.querySelectorAll('details')].map((e) => [e.querySelector('summary') ? chaveSum(e.querySelector('summary')) : '', e.open]) : []);
+    desenhar();
+    const v1 = $(ABA); if (v1 && ab.size) v1.querySelectorAll('details').forEach((e) => { const s = e.querySelector('summary'), k = s && chaveSum(s); if (k && ab.has(k)) e.open = ab.get(k); });
+  }
+  function desenhar() {
     REG = [];
     badge();
     if (ABA === 'vInicio') inicio(); else if (ABA === 'vResolver') resolver('vResolver'); else if (ABA === 'vAtend') resolver('vAtend'); else if (ABA === 'vRobos') robos(); else if (ABA === 'vLojas') lojas(); else if (ABA === 'vCresc') crescer(); else if (ABA === 'vAgenda') agenda(); else if (ABA === 'vErros') erros(); else if (ABA === 'vMsgs') mensagens(); else controle();
@@ -1832,6 +1929,7 @@
     if (el.dataset.tit != null) return titulo(D.cam.tit[+el.dataset.tit]);
     if (el.dataset.est != null) { const [ci, ti] = el.dataset.est.split(':').map(Number); const c = D.pl.est[ci]; return tarefa(c, c.t[ti]); }
     if (el.dataset.spt != null) return tarefaSp(D.pl.sp[+el.dataset.spt]);
+    if (el.dataset.fz != null) return tarefaSp(D.pl.fz[+el.dataset.fz]);
     if (el.dataset.info != null) return;
     if (el.dataset.hst != null) return respostaHist(D.apr.h[+el.dataset.hst]);
     if (el.dataset.apr != null) return aprendido(D.apr.a[+el.dataset.apr]);
